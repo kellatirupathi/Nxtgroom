@@ -340,6 +340,22 @@ export async function prepareCheckoutReport(db, job) {
   };
 }
 
+async function skipNotificationBySettings(db, job) {
+  const removed = await db.collection("notification_jobs").deleteOne({
+    _id: job._id,
+    status: "processing",
+    worker_id: WORKER_ID,
+  });
+  if (!removed?.deletedCount) return;
+  await db.collection("attendance").updateOne(
+    { _id: job.attendance_id },
+    {
+      $set: { [`${job.type}_email_status`]: "skipped_by_settings" },
+      $unset: { [notificationOutboxField(job.type)]: "" },
+    }
+  );
+}
+
 async function deliverNotification(db, job) {
   const target = await db.collection("attendance").findOne(
     {
@@ -364,6 +380,13 @@ async function deliverNotification(db, job) {
     ? await prepareCheckoutReport(db, job)
     : await prepareCheckinReport(db, job);
   if (!preparedJob) return false;
+  // Settings are checked again at send time: a report queued before its
+  // switch was turned off is dropped, not sent.
+  const settings = await getNotificationSettings(db);
+  if (!shouldSendNotification(settings, preparedJob.type, preparedJob.report || {})) {
+    await skipNotificationBySettings(db, preparedJob);
+    return false;
+  }
   if (!(await renewNotificationLease(db, preparedJob))) return false;
   const stillPresent = await db.collection("attendance").findOne(
     {

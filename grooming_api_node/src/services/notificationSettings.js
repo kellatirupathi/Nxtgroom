@@ -59,7 +59,7 @@ export function shouldSendNotification(settings, type, evaluation = {}) {
   if (type === "checkout" && !config.checkout_email_enabled) return false;
 
   const status = String(
-    evaluation.overallStatus ?? evaluation.overall_status ?? ""
+    evaluation.overallStatus ?? evaluation.overall_status ?? evaluation.status ?? ""
   ).toUpperCase();
   const isNonCompliant = status === "NON_COMPLIANT"
     || status === "NON-COMPLIANT"

@@ -5,6 +5,7 @@ import { PROMPT_VERSION } from "../prompts.js";
 import { evaluateImage } from "./visionEngine.js";
 import { CHECKPOINT_VERSION, improvementTips } from "../checkpoints.js";
 import { enqueueNotification } from "./notificationWorker.js";
+import { getNotificationSettings, shouldSendNotification } from "./notificationSettings.js";
 import { createWorkerMonitor } from "./workerHealth.js";
 import {
   deleteEvaluation,
@@ -114,8 +115,9 @@ async function sendGroomingAlerts(db, {
   const deliveries = [];
   const to = instructorEmail || instructor.email;
   // The instructor's report mail already carries the failure in full; the
-  // separate alert goes to them only when that report is not being sent.
-  if (to && !instructorReportQueued) {
+  // separate alert goes to them only when that report is not being sent, and
+  // never when Settings has switched the instructor's emails for this half off.
+  if (to && !instructorReportQueued && await instructorEmailAllowed(db, kind)) {
     deliveries.push({ to, role: "instructor", payload });
   }
 
@@ -149,6 +151,13 @@ async function sendGroomingAlerts(db, {
     console.warn("No reporting partners are configured; only the instructor was alerted.");
   }
   return deliveries.length;
+}
+
+async function instructorEmailAllowed(db, kind) {
+  const settings = await getNotificationSettings(db);
+  return shouldSendNotification(settings, kind === "checkout" ? "checkout" : "checkin", {
+    overallStatus: "NON_COMPLIANT",
+  });
 }
 
 function recipientKey(email) {

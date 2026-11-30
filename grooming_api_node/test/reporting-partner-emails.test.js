@@ -9,6 +9,7 @@ import {
   weekStartKey,
 } from "../src/services/evaluationWorker.js";
 import { buildEscalationEmail, buildGroomingAlertEmail } from "../src/services/emailService.js";
+import { instructorAlertSwitchedOff } from "../src/services/mailWorker.js";
 
 function matches(doc, filter = {}) {
   for (const [key, condition] of Object.entries(filter)) {
@@ -198,15 +199,39 @@ test("the third check-in day in a row escalates to every partner, listing the ru
   assert.equal(byPrefix(db, "wed:grooming-alert:checkin:").length, RPS.length);
 });
 
-test("when check-in report mails are switched off, the instructor still gets the alert", async () => {
+test("when check-in report mails are switched off, the instructor gets no mail at all", async () => {
   const db = world({
     attendance: [day("a1", "2026-09-25")],
     notificationSettings: { checkin_email_enabled: false },
   });
   await complete(db, { attendanceId: "a1" });
   const alerts = byPrefix(db, ":grooming-alert:checkin:");
-  assert.ok(alerts.some((job) => job.payload.role === "instructor" && job.to_email === INSTRUCTOR.email));
+  assert.equal(alerts.some((job) => job.to_email === INSTRUCTOR.email), false, "no alert to the instructor");
+  assert.equal(alerts.some((job) => job.payload.role === "instructor"), false);
+  assert.deepEqual(alerts.map((job) => job.to_email).sort(), RPS, "reporting partners are still alerted");
+  assert.equal(db.docs("notification_jobs").length, 0, "no report mail either");
+});
+
+test("when check-out report mails are switched off, the instructor gets no check-out mail", async () => {
+  const db = world({
+    attendance: [day("a1", "2026-09-25", { status: "compliant" })],
+    notificationSettings: { checkout_email_enabled: false },
+  });
+  await complete(db, { attendanceId: "a1", kind: "checkout" });
+  const alerts = byPrefix(db, ":grooming-alert:checkout:");
+  assert.equal(alerts.some((job) => job.to_email === INSTRUCTOR.email), false);
   assert.equal(db.docs("notification_jobs").length, 0);
+});
+
+test("an instructor alert queued before the switch was turned off is dropped at send time", async () => {
+  const off = world({ notificationSettings: { checkin_email_enabled: false, checkout_email_enabled: false } });
+  const on = world();
+  const alert = (kind, role = "instructor") => ({ type: "grooming_alert", payload: { kind, role } });
+  assert.equal(await instructorAlertSwitchedOff(off, alert("checkin")), true);
+  assert.equal(await instructorAlertSwitchedOff(off, alert("checkout")), true);
+  assert.equal(await instructorAlertSwitchedOff(on, alert("checkin")), false);
+  assert.equal(await instructorAlertSwitchedOff(off, alert("checkin", "reporting_partner")), false, "partners have their own switches");
+  assert.equal(await instructorAlertSwitchedOff(off, { type: "weekly_report", payload: {} }), false);
 });
 
 test("a non-compliant check-out also reaches the instructor once", async () => {

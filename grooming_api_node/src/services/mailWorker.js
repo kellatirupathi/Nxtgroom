@@ -21,6 +21,7 @@ import { dateBoundsInTimeZone } from "../utils.js";
 import { createWorkerMonitor } from "./workerHealth.js";
 import { createIdleBackoff, createWakeSignal } from "./workerPacing.js";
 import { openSecret } from "./secretBox.js";
+import { getNotificationSettings, shouldSendNotification } from "./notificationSettings.js";
 import { completeDeliveryRunIfDone, getDeliveryRun, recordDeliveryOutcome } from "../stores/deliveryRunStore.js";
 
 const WORKER_ID = randomUUID();
@@ -192,9 +193,24 @@ async function checkedInSinceQueued(db, payload) {
   return Boolean(record);
 }
 
+// An alert addressed to the instructor follows the same Settings switch as the
+// instructor's report mail, checked again at send time so a mail queued before
+// the switch was turned off is dropped rather than sent.
+export async function instructorAlertSwitchedOff(db, job) {
+  if (job?.type !== "grooming_alert" || job.payload?.role !== "instructor") return false;
+  const settings = await getNotificationSettings(db);
+  return !shouldSendNotification(settings, job.payload?.kind === "checkout" ? "checkout" : "checkin", {
+    overallStatus: "NON_COMPLIANT",
+  });
+}
+
 async function processMail(db, job) {
   try {
     if (job.type === "checkin_reminder" && await checkedInSinceQueued(db, job.payload)) {
+      await db.collection("mail_jobs").deleteOne({ _id: job._id, worker_id: WORKER_ID });
+      return;
+    }
+    if (await instructorAlertSwitchedOff(db, job)) {
       await db.collection("mail_jobs").deleteOne({ _id: job._id, worker_id: WORKER_ID });
       return;
     }

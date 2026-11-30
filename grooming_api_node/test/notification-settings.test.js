@@ -35,6 +35,8 @@ test("suppression filters are OR-ed and accept either payload casing", () => {
   assert.equal(shouldSendNotification(nonCompliantOnly, "checkin", { overallStatus: "COMPLIANT" }), false);
   assert.equal(shouldSendNotification(nonCompliantOnly, "checkin", { overallStatus: "NON_COMPLIANT" }), true);
   assert.equal(shouldSendNotification(nonCompliantOnly, "checkin", { overall_status: "NON_COMPLIANT" }), true);
+  assert.equal(shouldSendNotification(nonCompliantOnly, "checkout", { status: "non_compliant" }), true, "a check-out report carries status");
+  assert.equal(shouldSendNotification(nonCompliantOnly, "checkout", { status: "COMPLIANT" }), false);
 
   const both = { ...nonCompliantOnly };
   assert.equal(
