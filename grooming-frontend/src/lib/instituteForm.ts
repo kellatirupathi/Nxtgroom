@@ -408,11 +408,18 @@ export function formResponsesFileName(from: string, to: string): string {
 
 // ---- photos -------------------------------------------------------------------
 
-const PASS_THROUGH_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const SHRINK_ABOVE_BYTES = 1024 * 1024;
-const MAX_UPLOAD_DIMENSION = 2048;
-// The largest photo that can be chosen: it is made smaller here before it is
-// sent, so it only has to open on the phone.
+// Photos are sent and stored as taken: same size, same quality.
+const AS_TAKEN_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+// The most one photo can be when sent (the server takes 10 MB a request).
+export const FORM_SEND_MAX_BYTES = Math.floor(9.5 * 1024 * 1024);
+// A photo in another format, or one too big to send, becomes a JPEG at full
+// size and the highest quality that fits; only a photo that cannot fit even
+// then is made smaller, step by step.
+const JPEG_QUALITIES = [0.95, 0.92, 0.9, 0.85];
+const SIZE_STEPS = [1, 0.85, 0.7, 0.5];
+// Phones cannot draw a picture larger than about 16 million pixels.
+const CANVAS_MAX_PIXELS = 16_000_000;
+// The largest photo that can be chosen.
 export const FORM_MAX_ORIGINAL_MB = 50;
 export const FORM_MAX_ORIGINAL_BYTES = FORM_MAX_ORIGINAL_MB * 1024 * 1024;
 // Everything the photo picker offers (some phones and computers give photos
@@ -453,44 +460,58 @@ export async function openAnyPhoto(file: Blob): Promise<ImageBitmap> {
   }
 }
 
-async function jpegOf(bitmap: ImageBitmap, name: string): Promise<File> {
-  const scale = Math.min(1, MAX_UPLOAD_DIMENSION / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  try {
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('no canvas');
-    // See-through parts (PNG, GIF) come out white, not black.
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-    if (!blob) throw new Error('no image');
-    return new File([blob], `${name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`, { type: 'image/jpeg' });
-  } finally {
-    canvas.width = 0;
-    canvas.height = 0;
-  }
+function jpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
 }
 
-// Any photo, of any size, is accepted. Photos are turned into an upright JPEG
-// of at most 2048 px before upload, so five of them and their people's
-// cut-outs stay well inside the server's 10 MB limit and send quickly on a
-// mobile connection. Small JPG/PNG/WebP files go as they are. A format this
-// browser cannot open (TIFF in Chrome) is sent as it is, and the server turns
-// it into a JPEG. (People are found and cut out from the full-size original.)
+// The photo as a JPEG at full size (or as close to it as a phone can draw)
+// and the highest quality that stays within what can be sent.
+async function fullQualityJpeg(bitmap: ImageBitmap, name: string): Promise<File> {
+  const fits = Math.min(1, Math.sqrt(CANVAS_MAX_PIXELS / (bitmap.width * bitmap.height)));
+  for (const step of SIZE_STEPS) {
+    const scale = fits * step;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) continue;
+      // See-through parts (PNG, GIF) come out white, not black.
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of JPEG_QUALITIES) {
+        const blob = await jpegBlob(canvas, quality);
+        if (blob && blob.size <= FORM_SEND_MAX_BYTES) {
+          return new File([blob], `${name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`, { type: 'image/jpeg' });
+        }
+      }
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+  throw new Error('The photo is too large to send');
+}
+
+// Any photo, of any size, is accepted and kept at its full quality: a JPG,
+// PNG or WebP is sent exactly as taken. Another format (HEIC in Safari, BMP,
+// GIF, AVIF) becomes a JPEG at full size and high quality; one this browser
+// cannot open (TIFF in Chrome) is sent as it is, and the server turns it into
+// a full-size JPEG. Only a photo too big to send at all (over 9.5 MB) is
+// re-saved, at full size and the highest quality that fits.
 export async function prepareFormPhoto(file: File): Promise<File> {
-  if (PASS_THROUGH_TYPES.has(file.type) && file.size <= SHRINK_ABOVE_BYTES) return file;
+  if (AS_TAKEN_TYPES.has(file.type) && file.size <= FORM_SEND_MAX_BYTES) return file;
   let bitmap: ImageBitmap | null = null;
   try {
     bitmap = await openAnyPhoto(file);
-    return await jpegOf(bitmap, file.name);
+    return await fullQualityJpeg(bitmap, file.name);
   } catch {
     if (isHeicPhoto(file)) {
       throw new Error(`${file.name} is a HEIC photo, which this browser cannot open. Open this form in Safari, or choose the photo as JPG (on iPhone: Settings > Camera > Formats > Most Compatible).`);
     }
-    if (file.size <= FORM_MAX_FILE_BYTES) return file;
+    if (file.size <= FORM_SEND_MAX_BYTES) return file;
     throw new Error(`${file.name} could not be opened. Choose the photo again from the phone's camera or gallery.`);
   } finally {
     bitmap?.close();

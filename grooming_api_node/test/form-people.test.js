@@ -257,7 +257,7 @@ test("after a form is sent, the people in its photo are found, cut out, stored a
     assert.match(person.crop_key, /^forms\/c1\/\d{4}-\d{2}-\d{2}\/ph1-[A-Za-z0-9_-]+\.jpg$/);
     const crop = await sharp(stored.get(person.crop_key)).metadata();
     assert.equal(crop.format, "jpeg");
-    assert.ok(Math.max(crop.width, crop.height) <= 600);
+    assert.ok(Math.max(crop.width, crop.height) <= 1000);
   }
   assert.deepEqual(calls.sort(), ["DetectFacesCommand", "DetectTextCommand"], "faces are only found, never searched for");
   assert.equal(await readNextFormPhoto(db), false, "nothing left to read");

@@ -271,3 +271,11 @@ test('up to 50 photos a day, sent a few at a time so each request stays small', 
   assert.ok(page.includes('Press Submit again to send the other'), 'after a failure only the rest is sent again');
   assert.ok(page.includes('`Uploading photos… ${uploaded.sent} of ${uploaded.total}`'));
 });
+
+test('photos are sent as taken: same size and quality, re-saved only when they cannot be sent as they are', () => {
+  const prepare = source('lib/instituteForm.ts');
+  assert.match(prepare, /if \(AS_TAKEN_TYPES\.has\(file\.type\) && file\.size <= FORM_SEND_MAX_BYTES\) return file;/, 'a JPG, PNG or WebP goes exactly as taken');
+  assert.match(prepare, /const JPEG_QUALITIES = \[0\.95, 0\.92, 0\.9, 0\.85\];/, 'otherwise the highest quality that fits');
+  assert.match(prepare, /const SIZE_STEPS = \[1, 0\.85, 0\.7, 0\.5\];/, 'at full size first');
+  assert.ok(!/MAX_UPLOAD_DIMENSION|2048/.test(prepare), 'no shrinking to 2048 px');
+});

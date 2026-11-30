@@ -31,11 +31,15 @@ export const PEOPLE_MAX_ATTEMPTS = 3;
 const RECENT_DAYS = 3;
 const IDLE_MIN_MS = 5_000;
 const IDLE_MAX_MS = 2 * 60_000;
-const CROP_MAX_SIDE = 600;
+// Each person's picture, cut from the full-quality photo.
+const CROP_MAX_SIDE = 1000;
+const CROP_QUALITY = 90;
 const UPLOAD_CONCURRENCY = 6;
-// Rekognition takes photos of up to 5 MB.
+// Rekognition takes photos of up to 5 MB, so it is given a copy of at most
+// 3072 px (2048 px if that is still too big); the stored photo is untouched.
 const DETECTION_MAX_BYTES = Math.floor(4.5 * 1024 * 1024);
-const DETECTION_MAX_SIDE = 2048;
+const DETECTION_SIDES = [3072, 2048];
+const PHOTO_MAX_PIXELS = 80_000_000;
 
 const wake = createWakeSignal();
 
@@ -144,30 +148,44 @@ function problem(code, { final = false } = {}) {
   return Object.assign(new Error(code), { code, final });
 }
 
-// The photo upright, and small enough for Rekognition.
+// The stored photo (full size, kept as taken) and a copy for Rekognition,
+// both the right way up. Positions found in the copy are fractions, so they
+// fit the full photo too.
 async function readablePhoto(buffer) {
-  const meta = await sharp(buffer, { failOn: "none" }).metadata();
-  const turned = Number(meta.orientation) > 1;
-  if (!turned && buffer.length <= DETECTION_MAX_BYTES && meta.width && meta.height) {
-    return { buffer, width: meta.width, height: meta.height };
+  const options = { failOn: "none", limitInputPixels: PHOTO_MAX_PIXELS };
+  const meta = await sharp(buffer, options).metadata();
+  if (!meta.width || !meta.height) throw problem("PHOTO_UNREADABLE");
+  const turned = Number(meta.orientation) >= 5;
+  let detection = null;
+  for (const side of DETECTION_SIDES) {
+    detection = await sharp(buffer, options)
+      .rotate()
+      .flatten({ background: "#ffffff" })
+      .resize({ width: side, height: side, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    if (detection.length <= DETECTION_MAX_BYTES) break;
   }
-  const { data, info } = await sharp(buffer, { failOn: "none" })
-    .rotate()
-    .resize({ width: DETECTION_MAX_SIDE, height: DETECTION_MAX_SIDE, fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 88 })
-    .toBuffer({ resolveWithObject: true });
-  return { buffer: data, width: info.width, height: info.height };
+  return {
+    original: buffer,
+    detection,
+    width: turned ? meta.height : meta.width,
+    height: turned ? meta.width : meta.height,
+  };
 }
 
+// One person, cut from the full-quality photo.
 async function cutOut(photo, box) {
   const left = Math.max(0, Math.min(photo.width - 1, Math.floor(box.left * photo.width)));
   const top = Math.max(0, Math.min(photo.height - 1, Math.floor(box.top * photo.height)));
   const width = Math.max(1, Math.min(photo.width - left, Math.round(box.width * photo.width)));
   const height = Math.max(1, Math.min(photo.height - top, Math.round(box.height * photo.height)));
-  return sharp(photo.buffer, { failOn: "none" })
+  return sharp(photo.original, { failOn: "none", limitInputPixels: PHOTO_MAX_PIXELS })
+    .rotate()
     .extract({ left, top, width, height })
+    .flatten({ background: "#ffffff" })
     .resize({ width: CROP_MAX_SIDE, height: CROP_MAX_SIDE, fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 85 })
+    .jpeg({ quality: CROP_QUALITY })
     .toBuffer();
 }
 
@@ -175,7 +193,7 @@ async function cutOut(photo, box) {
 // `code`) when the photo cannot be read now.
 export async function readPhotoPeople({ buffer, roster, collegeId, date, photoId }) {
   const photo = await readablePhoto(buffer);
-  const [faces, text] = await Promise.all([detectFacesForGroup(photo.buffer), detectTextWords(photo.buffer)]);
+  const [faces, text] = await Promise.all([detectFacesForGroup(photo.detection), detectTextWords(photo.detection)]);
   if (!faces.ok && faces.reason !== FACE_REASONS.NO_FACE) {
     throw problem(faces.reason || "FACE_DETECTION_FAILED", { final: faces.reason === FACE_REASONS.NOT_CONFIGURED });
   }

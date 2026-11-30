@@ -43,9 +43,15 @@ const THUMB_SIZE = 360;
 // always stored as a JPEG). SVG drawings are not photos and are left out.
 const FORM_PHOTO_FORMATS = new Set(["jpeg", "png", "webp", "gif", "tiff", "heif", "avif"]);
 // Photos are kept as sent up to this size; others are made this size at most.
-const FORM_PHOTO_KEEP_MAX_SIDE = 3072;
-const FORM_PHOTO_KEEP_MAX_BYTES = Math.floor(4.5 * 1024 * 1024);
-const FORM_PHOTO_MAX_SIDE = 2048;
+// Photos are stored exactly as taken (same size, same quality) when they are
+// JPEG, PNG or WebP. Other formats (GIF, TIFF, HEIF/AVIF), which not every
+// browser can show, are turned into a JPEG of the same size at high quality.
+const KEPT_PHOTO_FORMATS = Object.freeze({
+  jpeg: { mimeType: "image/jpeg", extension: "jpg" },
+  png: { mimeType: "image/png", extension: "png" },
+  webp: { mimeType: "image/webp", extension: "webp" },
+});
+const CONVERTED_PHOTO_QUALITY = 92;
 const FORM_PHOTO_MAX_PIXELS = 80_000_000;
 // Uploads (or deletes) sent to storage at the same time for one photo.
 const STORAGE_CONCURRENCY = 8;
@@ -199,9 +205,9 @@ export function reasonLabel(reason, reasonOther = "") {
 
 // ---- photos ----------------------------------------------------------------
 
-export function formPhotoKey(collegeId, date, photoId, variant = "full") {
+export function formPhotoKey(collegeId, date, photoId, variant = "full", extension = "jpg") {
   const safeCollege = String(collegeId).replace(/[^A-Za-z0-9_-]/g, "");
-  return `forms/${safeCollege}/${date}/${photoId}${variant === "thumb" ? "-thumb" : ""}.jpg`;
+  return `forms/${safeCollege}/${date}/${photoId}${variant === "thumb" ? "-thumb" : ""}.${extension}`;
 }
 
 // Runs `work` on each item, at most `limit` at a time; results in order.
@@ -224,36 +230,30 @@ export function newFormPhotoId() {
   return crypto.randomBytes(9).toString("base64url");
 }
 
-// The form's browser already sends each photo upright, at most 2048 px, as a
-// JPEG with nothing else in it: that file is kept as sent (re-encoding it
-// only made it bigger and slower). Anything else (a photo the browser could
-// not prepare, or a small photo it sent as it was) is made upright, sized
-// and re-encoded here, the same way the browser does it, in one quick pass.
+// The photo to store, at its full size and quality: a JPEG, PNG or WebP is
+// kept byte for byte (as the camera made it); any other format becomes a
+// JPEG of the same size at high quality. Its width and height are given the
+// right way up (a phone's "turned" flag is honoured by every browser).
 export async function formPhotoImage(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new Error("The uploaded image is empty");
-  const options = { animated: false, failOn: "warning", limitInputPixels: FORM_PHOTO_MAX_PIXELS };
+  const options = { animated: false, failOn: "error", limitInputPixels: FORM_PHOTO_MAX_PIXELS };
   const meta = await sharp(buffer, options).metadata();
   if (!FORM_PHOTO_FORMATS.has(meta.format)) throw new Error("This file is not a photo");
   if (!meta.width || !meta.height) throw new Error("The uploaded image dimensions could not be read");
   const turned = meta.orientation >= 5;
   const width = turned ? meta.height : meta.width;
   const height = turned ? meta.width : meta.height;
-  const asSent = meta.format === "jpeg"
-    && (!meta.orientation || meta.orientation === 1)
-    && !meta.exif
-    && Math.max(width, height) <= FORM_PHOTO_KEEP_MAX_SIDE
-    && buffer.length <= FORM_PHOTO_KEEP_MAX_BYTES;
-  if (asSent) return { buffer, width, height };
+  const kept = KEPT_PHOTO_FORMATS[meta.format];
+  if (kept) return { buffer, width, height, ...kept };
   const { data, info } = await sharp(buffer, options)
     .rotate()
-    .resize({ width: FORM_PHOTO_MAX_SIDE, height: FORM_PHOTO_MAX_SIDE, fit: "inside", withoutEnlargement: true })
     .flatten({ background: "#ffffff" })
-    .jpeg({ quality: 85 })
+    .jpeg({ quality: CONVERTED_PHOTO_QUALITY, chromaSubsampling: "4:4:4" })
     .toBuffer({ resolveWithObject: true });
-  return { buffer: data, width: info.width, height: info.height };
+  return { buffer: data, width: info.width, height: info.height, mimeType: "image/jpeg", extension: "jpg" };
 }
 
-// Saves one uploaded photo (upright, at most 3072 px, JPEG) and its preview,
+// Saves one uploaded photo (full size and quality) and a small preview of it,
 // both sent to storage at the same time.
 export async function storeFormPhoto({ buffer, collegeId, date, id = newFormPhotoId() }) {
   let normalized;
@@ -261,8 +261,9 @@ export async function storeFormPhoto({ buffer, collegeId, date, id = newFormPhot
   try {
     normalized = await formPhotoImage(buffer);
     // Making the preview reads the whole photo, so a broken file fails here.
-    thumb = await sharp(normalized.buffer, { failOn: "warning" })
+    thumb = await sharp(normalized.buffer, { failOn: "error", limitInputPixels: FORM_PHOTO_MAX_PIXELS })
       .rotate()
+      .flatten({ background: "#ffffff" })
       .resize({ width: THUMB_SIZE, height: THUMB_SIZE, fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 72 })
       .toBuffer();
@@ -272,11 +273,11 @@ export async function storeFormPhoto({ buffer, collegeId, date, id = newFormPhot
       error: `One of the photos could not be opened (${error?.message || "unsupported image"}). Please remove it and choose the photo again from the phone's camera or gallery.`,
     };
   }
-  const key = formPhotoKey(collegeId, date, id);
+  const key = formPhotoKey(collegeId, date, id, "full", normalized.extension);
   const thumbKey = formPhotoKey(collegeId, date, id, "thumb");
   const metadata = { college_id: collegeId, form_date: date, kind: "form" };
   const [stored, storedThumb] = await Promise.all([
-    uploadPhoto({ key, body: normalized.buffer, mimeType: "image/jpeg", metadata }),
+    uploadPhoto({ key, body: normalized.buffer, mimeType: normalized.mimeType, metadata }),
     uploadPhoto({ key: thumbKey, body: thumb, mimeType: "image/jpeg", metadata }),
   ]);
   if (!stored.stored || !storedThumb.stored) {

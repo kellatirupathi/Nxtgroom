@@ -368,26 +368,25 @@ test("form tokens are hidden in request logs and imports are audited", () => {
   assert.deepEqual(describeRequest("POST", "/api/v2/form-responses/import"), { action: "Created form responses import", category: "edit" });
 });
 
-test("a photo the form's browser already prepared is kept as sent; anything else is re-made here", async () => {
-  const prepared = await sharp({ create: { width: 1200, height: 900, channels: 3, background: "#5070a0" } }).jpeg({ quality: 85 }).toBuffer();
-  const kept = await formPhotoImage(prepared);
-  assert.equal(kept.buffer, prepared, "the same bytes, not re-encoded");
-  assert.deepEqual([kept.width, kept.height], [1200, 900]);
+test("photos are stored at full size and quality: JPEG, PNG and WebP byte for byte", async () => {
+  // A big camera photo (4000 x 3000, with a turn flag, as phones save them).
+  const camera = await sharp({ create: { width: 4000, height: 3000, channels: 3, background: "#5070a0" } })
+    .jpeg({ quality: 95 }).withMetadata({ orientation: 6 }).toBuffer();
+  const kept = await formPhotoImage(camera);
+  assert.equal(kept.buffer, camera, "the same bytes: not shrunk, not re-encoded");
+  assert.deepEqual([kept.width, kept.height, kept.mimeType, kept.extension], [3000, 4000, "image/jpeg", "jpg"], "measured the right way up");
 
   const png = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#a05070" } }).png().toBuffer();
-  const remade = await formPhotoImage(png);
-  assert.notEqual(remade.buffer, png);
-  assert.equal((await sharp(remade.buffer).metadata()).format, "jpeg");
-
-  const sideways = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#70a050" } })
-    .jpeg().withMetadata({ orientation: 6 }).toBuffer();
-  const upright = await formPhotoImage(sideways);
-  assert.deepEqual([upright.width, upright.height], [600, 900], "a photo with a turn in it is made upright");
+  const keptPng = await formPhotoImage(png);
+  assert.equal(keptPng.buffer, png);
+  assert.deepEqual([keptPng.mimeType, keptPng.extension], ["image/png", "png"]);
+  const webp = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#a05070" } }).webp().toBuffer();
+  assert.equal((await formPhotoImage(webp)).buffer, webp);
 
   await assert.rejects(formPhotoImage(Buffer.from("not an image")));
 });
 
-test("any photo of any size is accepted, in any photo format, and stored as a JPEG", async () => {
+test("any photo of any size is accepted; other formats become a full-size JPEG", async () => {
   // A small, narrow photo of one person (the one an institute could not send).
   const narrow = await sharp({ create: { width: 240, height: 700, channels: 3, background: "#406080" } }).jpeg().toBuffer();
   const small = await formPhotoImage(narrow);
@@ -395,11 +394,11 @@ test("any photo of any size is accepted, in any photo format, and stored as a JP
   const tiny = await sharp({ create: { width: 90, height: 120, channels: 3, background: "#406080" } }).png().toBuffer();
   assert.deepEqual([(await formPhotoImage(tiny)).width, (await formPhotoImage(tiny)).height], [90, 120]);
 
-  for (const format of ["gif", "tiff", "webp", "avif"]) {
-    const photo = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#806040" } })[format]().toBuffer();
+  for (const format of ["gif", "tiff", "avif"]) {
+    const photo = await sharp({ create: { width: 3200, height: 2400, channels: 3, background: "#806040" } })[format]().toBuffer();
     const stored = await formPhotoImage(photo);
     assert.equal((await sharp(stored.buffer).metadata()).format, "jpeg", `${format} is stored as a JPEG`);
-    assert.deepEqual([stored.width, stored.height], [640, 480]);
+    assert.deepEqual([stored.width, stored.height], [3200, 2400], `${format} keeps its full size`);
   }
 
   const drawing = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400"/></svg>');
