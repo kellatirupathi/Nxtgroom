@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { runtimeConfig } from "../config/env.js";
 import { PROMPT_VERSION } from "../prompts.js";
 import { evaluateImage } from "./visionEngine.js";
+import { activeAiModel } from "./aiModels.js";
 import { CHECKPOINT_VERSION, improvementTips } from "../checkpoints.js";
 import { enqueueNotification } from "./notificationWorker.js";
 import { getNotificationSettings, shouldSendNotification } from "./notificationSettings.js";
@@ -396,7 +397,7 @@ function publicEvaluation(report, job, now) {
     detail_check: report.detail_check || null,
     unassessed_reason: report.unassessed_reason || null,
     improvement_tips: improvementTips(report),
-    model: runtimeConfig().geminiModel,
+    model: report.model || runtimeConfig().geminiModel,
     prompt_version: PROMPT_VERSION,
     checkpoint_version: CHECKPOINT_VERSION,
     processed_at: now,
@@ -773,7 +774,10 @@ export async function evaluateCheckoutNow(db, {
       timeoutMs: config.geminiInteractiveTimeoutMs,
       maxRetries: config.geminiInteractiveMaxRetries,
     },
-    { bodyRegions: await bodyRegionsFor(db, attendanceId, "checkout") }
+    {
+      bodyRegions: await bodyRegionsFor(db, attendanceId, "checkout"),
+      aiModel: await activeAiModel(db),
+    }
   );
   const now = new Date();
   const job = {
@@ -1182,7 +1186,10 @@ export function startEvaluationWorker(db) {
           source.mimeType || job.mime_type,
           job.instructor.gender,
           undefined,
-          { bodyRegions: await bodyRegionsFor(db, job.attendance_id, jobKind(job)) }
+          {
+            bodyRegions: await bodyRegionsFor(db, job.attendance_id, jobKind(job)),
+            aiModel: await activeAiModel(db),
+          }
         );
         monitor.progress("vision_request_completed");
         await completeEvaluation(db, job, report);

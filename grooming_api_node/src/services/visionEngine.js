@@ -33,6 +33,8 @@ import {
   WOMEN_DETAIL_CHECK_VERSION,
   WomenCloseUpAnswer,
 } from "./womenDetailCheck.js";
+import { requestClaudeStructured } from "./claudeEngine.js";
+import { aiModelInfo, DEFAULT_AI_MODEL } from "./aiModels.js";
 
 const GEMINI_API_ORIGIN = "https://generativelanguage.googleapis.com";
 const FEMALE_ATTIRE_TYPES = ["SAREE", "KURTI_WITH_DUPATTA", "FORMAL", "ABAYA", "UNKNOWN"];
@@ -441,6 +443,18 @@ async function requestGeminiStructured({
   throw createGeminiError("Gemini evaluation failed", "GEMINI_REQUEST_ERROR");
 }
 
+/**
+ * The grading request for the AI model chosen in Settings -> Config -> AI model. Both models take the same request
+ * and give back the same validated answer, so everything after the answer runs the same for either.
+ */
+export function structuredRequester(aiModel = DEFAULT_AI_MODEL) {
+  const model = aiModelInfo(aiModel);
+  if (model.provider === "claude") {
+    return (request) => requestClaudeStructured({ ...request, model: model.id });
+  }
+  return requestGeminiStructured;
+}
+
 function buildReportSchema(sections, { attireType = null, attireTypes = null, closeUp = false, optionalCodes = null, blazer = false, womenCloseUp = false } = {}) {
   const shape = {
     subject_visible: z.boolean(),
@@ -722,8 +736,8 @@ export function unknownGenderEvaluation() {
   );
 }
 
-async function sleeveSecondLook(armImage, limits) {
-  return requestGeminiStructured({
+async function sleeveSecondLook(armImage, limits, request = requestGeminiStructured) {
+  return request({
     systemInstruction: SLEEVE_SECOND_LOOK_INSTRUCTIONS,
     cacheNamespace: "female-sleeve-second-look",
     cacheable: false,
@@ -739,7 +753,7 @@ async function sleeveSecondLook(armImage, limits) {
   });
 }
 
-async function checkWomenDetails(rows, parsed, { attireType, closeUps, limits }) {
+async function checkWomenDetails(rows, parsed, { attireType, closeUps, limits, request }) {
   const failed = applyWomenContradictions(rows);
   const passed = [];
   const answer = WomenCloseUpAnswer.safeParse(parsed.women_close_up);
@@ -754,7 +768,7 @@ async function checkWomenDetails(rows, parsed, { attireType, closeUps, limits })
   let secondLook = null;
   if (closeUps.armImage && sleeveRowToConfirm(rows, attireType)) {
     try {
-      const look = await sleeveSecondLook(closeUps.armImage, limits);
+      const look = await sleeveSecondLook(closeUps.armImage, limits, request);
       const verdict = sleeveVerdict(look.sleeve_left, look.sleeve_right);
       secondLook = verdict || "UNCLEAR";
       if (verdict === "PASS") {
@@ -804,6 +818,8 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
     return unknownGenderEvaluation();
   }
 
+  const aiModel = aiModelInfo(options.aiModel || DEFAULT_AI_MODEL).id;
+  const requestStructured = structuredRequester(aiModel);
   const content = [{
     type: "input_text",
     text: "Assess the instructor in the following image against every applicable written NxtWave Grooming Standard in the instructions.",
@@ -815,7 +831,7 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
   let closeUps = { parts: [], boxes: {} };
   let womenCloseUps = { parts: [], boxes: {}, armImage: null };
   if (normalizedGender === "FEMALE") {
-    const classification = await requestGeminiStructured({
+    const classification = await requestStructured({
       systemInstruction: buildFemaleAttirePrompt(),
       cacheNamespace: "female-attire",
       input: content,
@@ -829,16 +845,19 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
 
     if (classification.subject_visible === false) {
       incrementMetric("evaluations_unassessed_total");
-      return unassessedEvaluation(
-        "NO_PERSON_VISIBLE",
-        "The photograph does not show the instructor, so no appearance assessment could be made. Retake it as a clear, full-length photo of the person checking in.",
-        { imageQuality: "RETAKE_RECOMMENDED" }
-      );
+      return {
+        ...unassessedEvaluation(
+          "NO_PERSON_VISIBLE",
+          "The photograph does not show the instructor, so no appearance assessment could be made. Retake it as a clear, full-length photo of the person checking in.",
+          { imageQuality: "RETAKE_RECOMMENDED" }
+        ),
+        model: aiModel,
+      };
     }
 
     const femaleSections = checkpointSet("FEMALE", attireType);
     womenCloseUps = await buildWomenCloseUps(imageBuffer, classification.region_boxes);
-    const femaleRequest = (withCloseUp) => requestGeminiStructured({
+    const femaleRequest = (withCloseUp) => requestStructured({
       systemInstruction: withCloseUp
         ? `${buildSystemPrompt("FEMALE", attireType)}\n\n${WOMEN_CLOSE_UP_INSTRUCTIONS}`
         : buildSystemPrompt("FEMALE", attireType),
@@ -862,7 +881,7 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
     const maleSections = checkpointSet("MALE", attireType);
     closeUps = await buildCloseUps(imageBuffer, options.bodyRegions);
     const combinedSections = maleCombinedSet();
-    const combinedRequest = () => requestGeminiStructured({
+    const combinedRequest = () => requestStructured({
       systemInstruction: `${buildMaleReportPrompt()}\n\n${CLOSE_UP_INSTRUCTIONS}`,
       cacheNamespace: "male-combined-closeup",
       input: [...content, ...closeUps.parts],
@@ -871,7 +890,7 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
       maxOutputTokens: 7500 + DEFAULT_THINKING_BUDGET,
       limits,
     });
-    const formalRequest = () => requestGeminiStructured({
+    const formalRequest = () => requestStructured({
       systemInstruction: buildSystemPrompt("MALE", "FORMAL"),
       cacheNamespace: "male-formal",
       input: content,
@@ -896,11 +915,14 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
 
   if (parsed.subject_visible === false) {
     incrementMetric("evaluations_unassessed_total");
-    return unassessedEvaluation(
-      "NO_PERSON_VISIBLE",
-      "The photograph does not show the instructor, so no appearance assessment could be made. Retake it as a clear, full-length photo of the person checking in.",
-      { imageQuality: "RETAKE_RECOMMENDED" }
-    );
+    return {
+      ...unassessedEvaluation(
+        "NO_PERSON_VISIBLE",
+        "The photograph does not show the instructor, so no appearance assessment could be made. Retake it as a clear, full-length photo of the person checking in.",
+        { imageQuality: "RETAKE_RECOMMENDED" }
+      ),
+      model: aiModel,
+    };
   }
 
   const rows = toOrderedRows(sections, parsed);
@@ -910,7 +932,7 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
     && resolveWomenFormalAttire(rows, attireType);
   let detailCheck = null;
   if (normalizedGender === "FEMALE") {
-    detailCheck = await checkWomenDetails(rows, parsed, { attireType, closeUps: womenCloseUps, limits });
+    detailCheck = await checkWomenDetails(rows, parsed, { attireType, closeUps: womenCloseUps, limits, request: requestStructured });
   }
   if (normalizedGender === "MALE") {
     resolveMaleAttireVisibility(rows, parsed.visible_regions);
@@ -951,5 +973,6 @@ export async function evaluateImage(imageBuffer, mimeType, gender = null, limits
     ...(detailCheck ? { detail_check: detailCheck } : {}),
     ...(attireType === "UNKNOWN" ? { unassessed_reason: "ATTIRE_NOT_IDENTIFIED" } : {}),
     ...rows,
+    model: aiModel,
   };
 }

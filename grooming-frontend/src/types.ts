@@ -187,6 +187,23 @@ export interface ConfigSettings {
   allow_move_while_checked_in: boolean;
 }
 
+export type AiModelId = 'gemini-2.5-flash-lite' | 'claude-haiku-5-5';
+
+export interface AiModelOption {
+  id: AiModelId;
+  label: string;
+  company: string;
+  provider: 'gemini' | 'claude';
+  secret: string;
+  configured: boolean;
+}
+
+export interface AiSettings {
+  model: AiModelId;
+  active_model: AiModelId;
+  models: AiModelOption[];
+}
+
 export type IdentificationMode = 'FACE_ONLY' | 'SELECTOR';
 
 export interface CollegeIdentification {

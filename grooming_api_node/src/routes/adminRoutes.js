@@ -87,6 +87,7 @@ import {
   runInstituteSync,
 } from "../services/instructorSync.js";
 import { appUrl } from "../config/env.js";
+import { aiSettingsView, saveAiSettings, validateAiSettings } from "../services/aiModels.js";
 import { isValidDateKey, localDateKey } from "../services/instructorReports.js";
 import { rateLimit } from "express-rate-limit";
 
@@ -1066,6 +1067,25 @@ adminRouter.put(
     const result = validateConfigSettings(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
     return res.json(await saveConfigSettings(req.app.locals.db, req.body, req.currentUser?.email || null));
+  })
+);
+
+adminRouter.get(
+  "/settings/ai",
+  requireSuperAdmin,
+  asyncRoute(async (req, res) => {
+    return res.json(await aiSettingsView(req.app.locals.db));
+  })
+);
+
+adminRouter.put(
+  "/settings/ai",
+  requireSuperAdmin,
+  asyncRoute(async (req, res) => {
+    const result = validateAiSettings(req.body);
+    if (!result.valid) return res.status(422).json({ detail: result.detail });
+    await saveAiSettings(req.app.locals.db, req.body, req.currentUser?.email || null);
+    return res.json(await aiSettingsView(req.app.locals.db));
   })
 );
 

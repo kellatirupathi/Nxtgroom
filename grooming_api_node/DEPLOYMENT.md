@@ -359,7 +359,8 @@ with an insecure fallback.
 | `CORS_ORIGINS` | Required | Exact comma-separated HTTPS Vercel origins, no `*` |
 | `APP_URL` | Required | Canonical public Vercel HTTPS origin used in emailed links; must appear in `CORS_ORIGINS` |
 | `CRON_SECRET` | Required, secret | Random secret sent only in the scheduler request header |
-| `GEMINI_API_KEY` | Required, secret | Gemini API key |
+| `GEMINI_API_KEY` | Required, secret | Gemini API key (the default AI model, and the one used if the chosen model's key is missing) |
+| `ANTHROPIC_API_KEY` | Optional, secret | Claude API key; lets a super admin choose Claude Haiku 5.5 in **Settings → Config → AI model** |
 | `GEMINI_MODEL` | Optional | Defaults to pinned `gemini-2.5-flash-lite` |
 | `GEMINI_TIMEOUT_MS` | Optional | Defaults to `120000`; permitted range is 10000–600000 |
 | `GEMINI_MAX_RETRIES` | Optional | Defaults to `2`; permitted range is 0–2 |
