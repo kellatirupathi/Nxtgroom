@@ -77,6 +77,8 @@ export type PeopleStatus = 'pending' | 'done' | 'failed';
 
 export interface FormPhoto {
   id: string;
+  /** The photo's permanent link on the API (anyone with it can view), for exports. */
+  share_path?: string | null;
   url: string | null;
   thumb_url: string | null;
   people_status?: PeopleStatus;
@@ -377,11 +379,25 @@ export function importTemplateCsv(): string {
 
 // ---- export -------------------------------------------------------------------
 
-const EXPORT_COLUMNS: ReadonlyArray<[string, (row: FormResponse) => unknown]> = [
+export interface ExportOptions {
+  /** The API's address, which a photo's permanent link starts with ('' when on the same site). */
+  linkBase?: string;
+}
+
+// A photo's link in an export: the permanent one when there is one, so the
+// link keeps working after the export is shared.
+function exportPhotoLink(photo: FormPhoto, linkBase: string): string | null {
+  return photo.share_path ? `${linkBase.replace(/\/+$/, '')}${photo.share_path}` : photo.url;
+}
+
+const EXPORT_COLUMNS: ReadonlyArray<[string, (row: FormResponse, options: ExportOptions) => unknown]> = [
   ['Date', (row) => displayDate(row.form_date)],
   ['University Name', (row) => row.college_name],
   ['Photo Submission Status', (row) => statusLabel(row.status)],
-  ['Appearance Picture', (row) => [...row.photos.map((photo) => photo.url).filter(Boolean), ...row.photo_links].join(' , ')],
+  ['Appearance Picture', (row, options) => [
+    ...row.photos.map((photo) => exportPhotoLink(photo, options.linkBase ?? '')).filter(Boolean),
+    ...row.photo_links,
+  ].join(' , ')],
   ['Photos', (row) => row.photos.length + row.photo_links.length],
   ['People Identified', (row) => peopleRows(row.photos)
     .filter((person) => person.matched)
@@ -395,10 +411,49 @@ const EXPORT_COLUMNS: ReadonlyArray<[string, (row: FormResponse) => unknown]> = 
   ['Last Updated', (row) => formatMoment(row.updated_at)],
 ];
 
-export function formResponsesCsv(rows: FormResponse[]): string {
-  const header = EXPORT_COLUMNS.map(([title]) => csvCell(title)).join(',');
-  const lines = rows.map((row) => EXPORT_COLUMNS.map(([, read]) => csvCell(read(row))).join(','));
+/** Every column an export can hold, in order. */
+export const FORM_EXPORT_COLUMNS: ReadonlyArray<string> = EXPORT_COLUMNS.map(([title]) => title);
+
+function chosenColumns(columns?: ReadonlyArray<string>) {
+  if (!columns) return EXPORT_COLUMNS;
+  const wanted = new Set(columns);
+  return EXPORT_COLUMNS.filter(([title]) => wanted.has(title));
+}
+
+/** The export as rows of cells, heading row first (for a Google Sheet). */
+export function formResponsesTable(rows: FormResponse[], columns?: ReadonlyArray<string>, options: ExportOptions = {}): Array<Array<string | number>> {
+  const picked = chosenColumns(columns);
+  return [
+    picked.map(([title]) => title),
+    ...rows.map((row) => picked.map(([, read]) => {
+      const value = read(row, options);
+      return typeof value === 'number' ? value : value == null ? '' : String(value);
+    })),
+  ];
+}
+
+export function formResponsesCsv(rows: FormResponse[], columns?: ReadonlyArray<string>, options: ExportOptions = {}): string {
+  const picked = chosenColumns(columns);
+  const header = picked.map(([title]) => csvCell(title)).join(',');
+  const lines = rows.map((row) => picked.map(([, read]) => csvCell(read(row, options))).join(','));
   return [header, ...lines].join('\r\n');
+}
+
+/** A typed file name made safe: no folder or reserved characters, no ".csv", at most 100 characters. */
+export function cleanExportName(name: string): string {
+  return name
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s*\.csv$/i, '')
+    .slice(0, 100)
+    .trim();
+}
+
+/** From the 1st of this month to today. */
+export function thisMonthRange(today: string): { from: string; to: string } {
+  return { from: `${today.slice(0, 8)}01`, to: today };
 }
 
 export function formResponsesFileName(from: string, to: string): string {

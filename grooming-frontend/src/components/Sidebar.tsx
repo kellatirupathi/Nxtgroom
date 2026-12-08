@@ -26,13 +26,13 @@ interface SidebarProps {
 }
 
 const NAV_BUTTON_BASE =
-  'w-full flex items-center gap-3 px-4 py-3 rounded-md font-medium transition-colors duration-150';
+  'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
 
 function navClass(isActive: boolean) {
   return `${NAV_BUTTON_BASE} ${
     isActive
-      ? 'bg-indigo-600 text-white shadow-sm'
-      : 'text-slate-600 hover:bg-white hover:text-indigo-700'
+      ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
+      : 'text-slate-600 hover:bg-white/80 hover:text-indigo-700'
   }`;
 }
 
@@ -81,18 +81,18 @@ export default function Sidebar({
 
   return (
     <aside
-      className="hidden lg:flex lg:static inset-y-0 left-0 w-64 bg-sky-50 border-r border-sky-100 flex-col z-50 shrink-0"
+      className="hidden lg:flex lg:static inset-y-0 left-0 w-64 bg-gradient-to-b from-[#f4f9ff] to-[#eaf3fe] border-r border-[#dbe7f6] flex-col z-50 shrink-0"
     >
-      <div className="p-6 pt-8 mb-2 relative">
+      <div className="px-5 pt-6 pb-5 relative">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 flex items-center justify-center shrink-0">
             <img src="/logo.png" alt="FacultyTrack Logo" className="w-full h-full object-contain" />
           </div>
           <h2 className="font-bold text-lg leading-tight text-slate-800">FacultyTrack</h2>
         </div>
       </div>
 
-      <nav className="flex-1 px-4 space-y-1 overflow-y-auto" aria-label="Main navigation">
+      <nav className="flex-1 px-3 space-y-1 overflow-y-auto" aria-label="Main navigation">
         {isElevatedRole(role) && (
           <button type="button" onClick={() => navigate('dashboard')} className={navClass(activeTab === 'dashboard')}>
             <LayoutDashboard size={20} aria-hidden="true" />
@@ -149,12 +149,12 @@ export default function Sidebar({
         )}
       </nav>
 
-      <div className="border-t border-sky-100 p-3 relative" ref={menuRef}>
+      <div className="border-t border-[#dbe7f6] p-3 relative" ref={menuRef}>
         {isMenuOpen && (
           <div
             role="menu"
             aria-label="Account menu"
-            className="absolute bottom-2 left-full ml-2 w-56 bg-white border border-slate-200 rounded-md shadow-xl overflow-hidden z-50"
+            className="absolute bottom-2 left-full ml-2 w-56 bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden z-50"
           >
             {/* Settings lives here for administrators, not in the main list. */}
             {isElevatedRole(role) && (
@@ -206,13 +206,13 @@ export default function Sidebar({
           onClick={() => setIsMenuOpen((open) => !open)}
           aria-haspopup="menu"
           aria-expanded={isMenuOpen}
-          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors text-left ${
-            activeTab === 'settings' ? 'bg-white ring-1 ring-indigo-200' : 'hover:bg-white'
+          className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg transition-colors text-left ${
+            activeTab === 'settings' ? 'bg-white ring-1 ring-indigo-200' : 'hover:bg-white/80'
           }`}
         >
           <span
             aria-hidden="true"
-            className="w-9 h-9 shrink-0 rounded-md bg-indigo-600 text-white flex items-center justify-center text-sm font-bold"
+            className="w-9 h-9 shrink-0 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm font-bold"
           >
             {initial}
           </span>

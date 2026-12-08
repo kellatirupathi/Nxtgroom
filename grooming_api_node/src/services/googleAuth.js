@@ -6,6 +6,13 @@ export function googleClientId() {
   return String(process.env.GOOGLE_CLIENT_ID || "").trim();
 }
 
+// The Google client the browser uses to save an export as a Google Sheet in the
+// signed-in person's own Drive. Its own setting, so Sheets export can be on
+// without Google sign-in; falls back to the sign-in client.
+export function googleSheetsClientId() {
+  return String(process.env.GOOGLE_SHEETS_CLIENT_ID || "").trim() || googleClientId();
+}
+
 export function isGoogleLoginEnabled() {
   return googleClientId().length > 0;
 }

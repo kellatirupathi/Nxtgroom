@@ -396,6 +396,7 @@ with an insecure fallback.
 | `APP_TIME_ZONE` | Optional | Defaults to `Asia/Kolkata` |
 | `ADMIN_PASSWORD_RESET` | Break-glass only | `true` overwrites the stored administrator password from `ADMIN_PASSWORD` on every start. Unset it immediately after use |
 | `GOOGLE_CLIENT_ID` | Optional | Enables Google sign-in for existing active users; leave blank to hide it |
+| `GOOGLE_SHEETS_CLIENT_ID` | Optional | Google OAuth web client (Google Sheets API on) for Form Responses › Export › Google Sheets; the sheet is made in the person's own Drive. Blank uses `GOOGLE_CLIENT_ID`; both blank hide the Sheets choice |
 | `REKOGNITION_COLLECTION_ID` | Optional | Face-identification collection. While blank, face identification reports `NOT_CONFIGURED` |
 | `AWS_REKOGNITION_REGION` | With Rekognition | Region of the collection, for example `ap-south-1` |
 | `REKOGNITION_ACCESS_KEY_ID` | With Rekognition, secret | Rekognition lives in its own AWS account; the SES key is never reused |

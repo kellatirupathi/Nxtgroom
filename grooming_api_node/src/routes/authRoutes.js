@@ -23,6 +23,7 @@ import {
 import { getNotificationSettings } from "../services/notificationSettings.js";
 import {
   googleClientId,
+  googleSheetsClientId,
   isGoogleLoginEnabled,
   verifyGoogleIdToken,
 } from "../services/googleAuth.js";
@@ -300,7 +301,7 @@ authRouter.post(
 );
 
 authRouter.get("/google/config", (_req, res) => {
-  res.json({ enabled: isGoogleLoginEnabled(), client_id: googleClientId() || null });
+  res.json({ enabled: isGoogleLoginEnabled(), client_id: googleClientId() || null, sheets_client_id: googleSheetsClientId() || null });
 });
 
 authRouter.post(

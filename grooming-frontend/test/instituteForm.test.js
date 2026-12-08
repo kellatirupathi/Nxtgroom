@@ -10,8 +10,12 @@ import {
   shiftMonth,
   displayDate,
   formPagePath,
+  cleanExportName,
+  FORM_EXPORT_COLUMNS,
   formResponsesCsv,
   formResponsesFileName,
+  formResponsesTable,
+  thisMonthRange,
   FORM_MAX_PHOTOS,
   FORM_PHOTO_ACCEPT,
   importRowsFromCsv,
@@ -117,6 +121,47 @@ test('export has one row per response with its pictures and type', () => {
   assert.match(row, /^23-11-2026,Aurora University,Yes,"https:\/\/r2\.example\/p1 , https:\/\/drive\.google\.com\/open\?id=9",2,,0,Ravi,,Manual,"23 Nov 2026, 10:04 am",/);
   assert.equal(formResponsesFileName('2026-11-01', '2026-11-23'), 'form-responses-2026-11-01_to_2026-11-23.csv');
   assert.equal(formResponsesFileName('', ''), 'form-responses-all.csv');
+});
+
+test('the Export dialog: chosen columns only, in order; a safe file name; this month', () => {
+  const response = {
+    _id: 'r1', college_id: 'c1', college_name: 'Aurora University', form_date: '2026-11-23', status: 'yes',
+    submitted_by: 'Ravi', reason: null, reason_other: '', reason_label: '',
+    photos: [{ id: 'p1', url: 'https://r2.example/p1', thumb_url: null }], photo_links: [],
+    source: 'manual', submitted_at: '2026-11-23T04:34:31.000Z', updated_at: '2026-11-23T04:34:31.000Z', edit_count: 0,
+  };
+  assert.equal(FORM_EXPORT_COLUMNS.length, 12);
+  assert.deepEqual(formResponsesTable([response], ['Submitted By', 'Date', 'Photos']), [['Date', 'Photos', 'Submitted By'], ['23-11-2026', 1, 'Ravi']]);
+  assert.equal(formResponsesCsv([response], ['University Name', 'Type']), 'University Name,Type\r\nAurora University,Manual');
+  assert.equal(formResponsesTable([response])[0].length, 12, 'every column when none are chosen');
+  assert.equal(cleanExportName('  Nov/Dec: report?.csv '), 'Nov Dec report');
+  assert.equal(cleanExportName('   '), '');
+  assert.equal(cleanExportName('x'.repeat(150)).length, 100);
+  assert.deepEqual(thisMonthRange('2026-12-08'), { from: '2026-12-01', to: '2026-12-08' });
+});
+
+test('an export links each picture by its permanent link on the API, and keeps sheet links as they are', () => {
+  const response = {
+    _id: 'r1', college_id: 'c1', college_name: 'Aurora University', form_date: '2026-11-23', status: 'yes',
+    submitted_by: 'Ravi', reason: null, reason_other: '', reason_label: '',
+    photos: [
+      { id: 'p1', share_path: '/api/v2/forms/photos/r1/p1/abc', url: 'https://r2.example/p1?X-Amz-Expires=604800', thumb_url: null },
+      { id: 'p2', url: 'https://r2.example/p2', thumb_url: null },
+    ],
+    photo_links: ['https://drive.google.com/open?id=9'],
+    source: 'automatic', submitted_at: '2026-11-23T04:34:31.000Z', updated_at: '2026-11-23T04:34:31.000Z', edit_count: 0,
+  };
+  const [, row] = formResponsesTable([response], ['Appearance Picture'], { linkBase: 'https://api.example.com/' });
+  assert.deepEqual(row, ['https://api.example.com/api/v2/forms/photos/r1/p1/abc , https://r2.example/p2 , https://drive.google.com/open?id=9']);
+});
+
+test('pages: at most seven page buttons, with gaps', async () => {
+  const { pageSlots } = await import('../src/lib/pagination.ts');
+  assert.deepEqual(pageSlots(1, 1), [1]);
+  assert.deepEqual(pageSlots(2, 7), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(pageSlots(1, 20), [1, 2, 3, 4, 5, 'gap-end', 20]);
+  assert.deepEqual(pageSlots(10, 20), [1, 'gap-start', 9, 10, 11, 'gap-end', 20]);
+  assert.deepEqual(pageSlots(19, 20), [1, 'gap-start', 16, 17, 18, 19, 20]);
 });
 
 test('Settings is opened from the profile menu, not the sidebar list', () => {

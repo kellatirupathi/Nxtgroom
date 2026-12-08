@@ -16,6 +16,7 @@
 import crypto from "node:crypto";
 import sharp from "sharp";
 import { createDocument } from "../utils.js";
+import { runtimeConfig } from "../config/env.js";
 import { isValidDateKey } from "./instructorReports.js";
 import { deletePhoto, getPhotoUrl, uploadPhoto } from "./photoStorage.js";
 
@@ -355,9 +356,51 @@ export function formPersonKey(collegeId, date, photoId, personId) {
 
 // ---- reading responses -----------------------------------------------------
 
+// ---- permanent photo links -------------------------------------------------
+//
+// Storage links last minutes (7 days at most), so exports carry our own link
+// instead: /api/v2/forms/photos/<response>/<photo>/<signature>. Anyone holding
+// it can view that one photo, for as long as the photo is kept; each open is
+// sent on to a fresh short storage link. The signature is an HMAC of the two
+// ids under SECRET_KEY, so links cannot be guessed or changed to reach another
+// photo. Changing SECRET_KEY ends every link already handed out.
+
+const PHOTO_LINK_CONTEXT = "form-photo-link:v1";
+const PHOTO_LINK_ID = /^[A-Za-z0-9_-]{1,80}$/;
+const PHOTO_LINK_SIGNATURE = /^[A-Za-z0-9_-]{32}$/;
+
+function formPhotoSignature(responseId, photoId) {
+  return crypto
+    .createHmac("sha256", runtimeConfig().jwtSecret)
+    .update(`${PHOTO_LINK_CONTEXT}:${responseId}:${photoId}`)
+    .digest("base64url")
+    .slice(0, 32);
+}
+
+export function formPhotoSharePath(responseId, photoId) {
+  const response = String(responseId);
+  const photo = String(photoId);
+  if (!PHOTO_LINK_ID.test(response) || !PHOTO_LINK_ID.test(photo)) return null;
+  return `/api/v2/forms/photos/${response}/${photo}/${formPhotoSignature(response, photo)}`;
+}
+
+// The stored photo a permanent link points at, or null when the link is wrong
+// or the photo is no longer kept.
+export async function findSharedFormPhoto(db, responseId, photoId, signature) {
+  if (![responseId, photoId].every((value) => typeof value === "string" && PHOTO_LINK_ID.test(value))) return null;
+  if (typeof signature !== "string" || !PHOTO_LINK_SIGNATURE.test(signature)) return null;
+  const expected = Buffer.from(formPhotoSignature(responseId, photoId));
+  const given = Buffer.from(signature);
+  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
+  const doc = await db.collection(RESPONSES).findOne({ _id: responseId });
+  const photo = (doc?.photos || []).find((item) => String(item.id) === photoId);
+  return photo?.key ? photo : null;
+}
+
 export async function serializeFormResponse(doc, { collegeName, expiresIn = 3600 } = {}) {
   const photos = await Promise.all((doc.photos || []).map(async (photo) => ({
     id: photo.id,
+    share_path: formPhotoSharePath(doc._id, photo.id),
     url: await getPhotoUrl(photo.key, { expiresIn }),
     thumb_url: photo.thumb_key ? await getPhotoUrl(photo.thumb_key, { expiresIn }) : null,
     people_status: peopleStatusView(photo),

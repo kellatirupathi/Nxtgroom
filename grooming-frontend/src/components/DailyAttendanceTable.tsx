@@ -8,6 +8,8 @@ import DateRangeFilter from './DateRangeFilter';
 import { nextColumnSort, sortRows, textMatches, timeValue, type ColumnSort } from '../lib/tableSort';
 import { downloadAttendanceCsv } from '../attendanceExport';
 import ConfirmDialog from './ConfirmDialog';
+import TablePagination from './TablePagination';
+import { usePagination } from '../lib/pagination';
 import { useToast } from './useToast';
 import {
   attendanceSessionDateLabel,
@@ -401,9 +403,34 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
     return counts;
   }, [records, search, roleFilter, collegeFilter, escalationFilter]);
 
+  // 50 rows a page by default; back to page 1 when the filters, search, sort or
+  // dates change, but not when the records quietly refresh.
+  const paging = usePagination(
+    filteredRecords,
+    JSON.stringify([search, roleFilter, collegeFilter, statusFilter, escalationFilter, nameFilter, attireFilter, sort, preset, range]),
+  );
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const pagination = (className: string) => (
+    <TablePagination
+      page={paging.page}
+      pageSize={paging.pageSize}
+      total={paging.total}
+      onPageChange={(page) => {
+        paging.setPage(page);
+        tableScrollRef.current?.scrollTo({ top: 0 });
+      }}
+      onPageSizeChange={(size) => {
+        paging.setPageSize(size);
+        tableScrollRef.current?.scrollTo({ top: 0 });
+      }}
+      className={className}
+    />
+  );
+
+  // "Select all" picks the rows on this page.
   const visibleIds = useMemo(
-    () => filteredRecords.map((record) => String(record._id)),
-    [filteredRecords],
+    () => paging.pageRows.map((record) => String(record._id)),
+    [paging.pageRows],
   );
   const selectedVisibleCount = visibleIds.filter((id) => selectedIds.has(id)).length;
   const allVisibleSelected = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
@@ -722,16 +749,19 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
         ) : filteredRecords.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-medium text-slate-500">No records match these filters.</p>
         ) : (
-          <ul className="flex flex-col gap-2.5 pb-2" aria-label="Attendance records">
-            {filteredRecords.map((record) => (
-              <MobileRecordItem key={String(record._id)} record={record} today={today} onOpen={openRecord} />
-            ))}
-          </ul>
+          <>
+            <ul className="flex flex-col gap-2.5 pb-2" aria-label="Attendance records">
+              {paging.pageRows.map((record) => (
+                <MobileRecordItem key={String(record._id)} record={record} today={today} onOpen={openRecord} />
+              ))}
+            </ul>
+            {pagination('rounded-2xl border border-slate-200 bg-white')}
+          </>
         )}
       </div>
 
       <div className="hidden lg:flex bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden flex-1 flex-col">
-        <div className="overflow-x-auto flex-1 max-lg:overscroll-x-contain">
+        <div ref={tableScrollRef} className="overflow-x-auto flex-1 max-lg:overscroll-x-contain min-h-0">
           <table className={`text-left border-collapse table-fixed max-w-none ${canBulkDelete ? RECORD_TABLE_WIDTH.withSelect : RECORD_TABLE_WIDTH.withoutSelect}`}>
             <thead className="sticky top-0 bg-slate-50 z-10 shadow-sm">
               <tr className="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">
@@ -779,7 +809,7 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
                 emptyRow('No attendance records found for the selected dates.')
               ) : filteredRecords.length === 0 ? (
                 emptyRow('No records match the selected filters.')
-              ) : filteredRecords.map((record) => {
+              ) : paging.pageRows.map((record) => {
                 const canOpen = canOpenRecord(record.status);
                 const attendanceId = String(record._id);
                 const selected = selectedIds.has(attendanceId);
@@ -895,6 +925,7 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
             </tbody>
           </table>
         </div>
+        {pagination('border-t border-slate-200')}
       </div>
 
       {photoTarget && (

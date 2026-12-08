@@ -86,13 +86,14 @@ test('the header is search, then Filters (phones only), then Export - and the co
   for (const text of ['<DateRangeFilter', 'All institutes', 'All roles', 'All statuses']) {
     assert.ok(drawer.includes(text), `the panel is missing ${text}`);
   }
-  assert.ok(!drawer.includes("addEventListener('mousedown'"), 'choosing a date must not close the panel');
+  assert.ok(drawer.includes('<FilterPopover'), 'the panel uses the shared filter panel');
+  assert.ok(!read('src/components/FilterPopover.tsx').includes("addEventListener('mousedown'"), 'choosing a date must not close the panel');
 });
 
 test('the export respects the filters, and the panel sits under the date menu', () => {
   const table = read('src/components/DailyAttendanceTable.tsx');
   assert.match(table, /status: statusFilter,/);
-  const drawer = read('src/components/AttendanceFilterDrawer.tsx');
+  const drawer = read('src/components/FilterPopover.tsx');
   const dateMenu = read('src/components/DateRangeFilter.tsx');
   const drawerZ = Number(/fixed inset-0 z-\[(\d+)\]/.exec(drawer)[1]);
   const menuZ = Number(/fixed z-\[(\d+)\]/.exec(dateMenu)[1]);

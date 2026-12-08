@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ClipboardList, Download, ExternalLink, FileUp, Loader2, Search, SlidersHorizontal, Users, X } from 'lucide-react';
 import PeopleTable from './PeopleTable';
 import { apiFetch } from '../api';
 import { goToPath, pathForTab, TABS } from '../routes';
-import { saveCsvFile } from '../attendanceExport';
 import {
   isCompleteRange,
   localDateValue,
@@ -13,7 +12,11 @@ import {
 } from '../attendanceFilters';
 import ColumnHeader, { OptionsFilter, TextFilter } from './ColumnHeader';
 import DateRangeFilter from './DateRangeFilter';
+import FilterPopover, { FILTER_SELECT, FilterField } from './FilterPopover';
+import FormResponsesExportDialog from './FormResponsesExportDialog';
 import FormResponsesImportDialog from './FormResponsesImportDialog';
+import TablePagination from './TablePagination';
+import { usePagination } from '../lib/pagination';
 import ImageLightbox, { type LightboxImage } from './ImageLightbox';
 import { sortRows, textMatches, timeValue, uniqueValues, type ColumnSort } from '../lib/tableSort';
 import {
@@ -22,8 +25,6 @@ import {
   FORM_SOURCE_OPTIONS,
   FORM_STATUS_OPTIONS,
   formatMoment,
-  formResponsesCsv,
-  formResponsesFileName,
   peopleCount,
   peopleProgress,
   sourceLabel,
@@ -54,8 +55,6 @@ const PHOTO_OPTIONS: ReadonlyArray<{ value: Exclude<PhotosFilter, ''>; label: st
   { value: 'with', label: 'With pictures' },
   { value: 'without', label: 'No pictures' },
 ];
-
-const FIELD = 'h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
 
 function pictureCount(row: FormResponse): number {
   return row.photos.length + row.photo_links.length;
@@ -141,11 +140,11 @@ function PeopleCell({ row, onOpen }: { row: FormResponse; onOpen: () => void }) 
     <button
       type="button"
       onClick={onOpen}
-      className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+      title={count.unknown ? `${count.unknown} not named` : undefined}
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
     >
       <Users size={13} aria-hidden="true" />
-      {count.identified} named
-      {count.unknown > 0 && <span className="font-medium text-slate-500">· {count.unknown} not named</span>}
+      {count.identified} of {count.identified + count.unknown} named
       {progress.pending > 0 && <Loader2 size={12} className="animate-spin text-indigo-600" aria-label="Still finding people in some photos" />}
     </button>
   );
@@ -203,11 +202,11 @@ export default function FormResponsesSection() {
   const [sort, setSort] = useState<ColumnSort | null>({ key: 'form_date', direction: 'desc' });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const closeExport = useCallback(() => setExportOpen(false), []);
   const [viewer, setViewer] = useState<{ images: LightboxImage[]; index: number; title: string } | null>(null);
   const [peopleOf, setPeopleOf] = useState<FormResponse | null>(null);
-  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
 
   const query = useMemo(() => {
     if (preset === 'all_time') return '';
@@ -259,19 +258,29 @@ export default function FormResponsesSection() {
     setPeopleOf((current) => (current ? rows.find((row) => row._id === current._id) ?? current : current));
   }, [rows]);
 
-  useEffect(() => {
-    if (!filtersOpen) return undefined;
-    closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFiltersOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [filtersOpen]);
-
   const filtered = useMemo(
     () => sortRows(rows.filter((row) => matchesFilters(row, filters, search)), sort, sortValue),
     [rows, filters, search, sort],
+  );
+  // 50 rows a page by default; back to page 1 when the filters, search, sort or dates change.
+  const paging = usePagination(filtered, JSON.stringify([filters, search, sort, query]));
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const goToPage = (page: number) => {
+    paging.setPage(page);
+    tableScrollRef.current?.scrollTo({ top: 0 });
+  };
+  const pagination = (className: string) => (
+    <TablePagination
+      page={paging.page}
+      pageSize={paging.pageSize}
+      total={paging.total}
+      onPageChange={goToPage}
+      onPageSizeChange={(size) => {
+        paging.setPageSize(size);
+        tableScrollRef.current?.scrollTo({ top: 0 });
+      }}
+      className={className}
+    />
   );
 
   const instituteOptions = useMemo(() => uniqueValues(rows.map((row) => row.college_name)).map((value) => ({ value, label: value })), [rows]);
@@ -293,24 +302,6 @@ export default function FormResponsesSection() {
     setViewer({ images, index, title: `${row.college_name} · ${displayDate(row.form_date)}` })
   );
 
-  const exportCsv = async () => {
-    if (exporting) return;
-    setExporting(true);
-    setExportError('');
-    try {
-      // Fresh links that stay valid for 7 days, for the rows on screen.
-      const separator = query ? '&' : '?';
-      const fresh = await apiFetch<FormResponse[]>(`/api/v2/form-responses${query}${separator}export=1`);
-      const ids = new Set(filtered.map((row) => row._id));
-      const byId = new Map(fresh.map((row) => [row._id, row]));
-      const ordered = filtered.map((row) => byId.get(row._id) ?? row).filter((row) => ids.has(row._id));
-      await saveCsvFile(formResponsesFileName(preset === 'all_time' ? '' : range.from, preset === 'all_time' ? '' : range.to), formResponsesCsv(ordered));
-    } catch (requestError) {
-      setExportError(requestError instanceof Error ? requestError.message : String(requestError));
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const columns: ReadonlyArray<{ key: string; label: string; filter?: { active: boolean; render: (close: () => void) => ReactNode } }> = [
     {
@@ -323,7 +314,7 @@ export default function FormResponsesSection() {
     },
     {
       key: 'institute',
-      label: 'University Name',
+      label: 'University',
       filter: {
         active: Boolean(filters.institute),
         render: (close) => <OptionsFilter value={filters.institute} options={instituteOptions} onChange={(value) => setFilter('institute', value)} close={close} allLabel="All institutes" />,
@@ -331,7 +322,7 @@ export default function FormResponsesSection() {
     },
     {
       key: 'status',
-      label: 'Photo Submission Status',
+      label: 'Photos sent',
       filter: {
         active: Boolean(filters.status),
         render: (close) => <OptionsFilter value={filters.status} options={FORM_STATUS_OPTIONS} onChange={(value) => setFilter('status', value)} close={close} />,
@@ -339,7 +330,7 @@ export default function FormResponsesSection() {
     },
     {
       key: 'photos',
-      label: 'Appearance Picture',
+      label: 'Pictures',
       filter: {
         active: Boolean(filters.photos),
         render: (close) => <OptionsFilter value={filters.photos} options={PHOTO_OPTIONS} onChange={(value) => setFilter('photos', value)} close={close} />,
@@ -356,7 +347,7 @@ export default function FormResponsesSection() {
     },
     {
       key: 'reason',
-      label: 'Reason for Non Submission',
+      label: 'Reason',
       filter: {
         active: Boolean(filters.reason),
         render: (close) => <OptionsFilter value={filters.reason} options={FORM_REASON_OPTIONS} onChange={(value) => setFilter('reason', value)} close={close} />,
@@ -427,90 +418,53 @@ export default function FormResponsesSection() {
                 </span>
               )}
             </button>
-            {filtersOpen && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Close filters"
-                  tabIndex={-1}
-                  onClick={() => setFiltersOpen(false)}
-                  className="fixed inset-0 z-[60] h-full w-full cursor-default bg-slate-900/20 sm:bg-transparent"
+            <FilterPopover
+              open={filtersOpen}
+              onClose={closeFilters}
+              titleId="form-responses-filters-title"
+              activeCount={activeFilterCount}
+              onClearAll={clearAll}
+              applyLabel={`Show ${filtered.length} ${filtered.length === 1 ? 'response' : 'responses'}`}
+            >
+              <FilterField label="Date" as="div">
+                <DateRangeFilter
+                  preset={preset}
+                  range={range}
+                  today={today}
+                  onChange={(nextPreset, nextRange) => {
+                    setPreset(nextPreset);
+                    setRange(nextRange);
+                    setFilter('date', '');
+                  }}
                 />
-                <div
-                  role="dialog"
-                  aria-modal="false"
-                  aria-labelledby="form-responses-filters-title"
-                  className="absolute left-0 top-full z-[61] mt-2 flex w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl"
-                >
-                  <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-                    <h4 id="form-responses-filters-title" className="flex items-center gap-2 text-base font-bold text-slate-800">
-                      <SlidersHorizontal size={18} className="text-indigo-600" aria-hidden="true" />
-                      Filters
-                    </h4>
-                    <button
-                      ref={closeRef}
-                      type="button"
-                      onClick={() => setFiltersOpen(false)}
-                      aria-label="Close filters"
-                      className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <X size={18} aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div className="max-h-[min(30rem,calc(100dvh-16rem))] space-y-4 overflow-y-auto px-4 py-4">
-                    <div>
-                      <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">Date</p>
-                      <DateRangeFilter
-                        preset={preset}
-                        range={range}
-                        today={today}
-                        onChange={(nextPreset, nextRange) => {
-                          setPreset(nextPreset);
-                          setRange(nextRange);
-                          setFilter('date', '');
-                        }}
-                      />
-                    </div>
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Institute</span>
-                      <select value={filters.institute} onChange={(event) => setFilter('institute', event.target.value)} className={FIELD}>
-                        <option value="">All institutes</option>
-                        {instituteOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </select>
-                    </label>
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Photo Submission Status</span>
-                      <select value={filters.status} onChange={(event) => setFilter('status', event.target.value as FormStatus | '')} className={FIELD}>
-                        <option value="">Yes and No</option>
-                        {FORM_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </select>
-                    </label>
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Reason for Non Submission</span>
-                      <select value={filters.reason} onChange={(event) => setFilter('reason', event.target.value as FormReason | '')} className={FIELD}>
-                        <option value="">All reasons</option>
-                        {FORM_REASON_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </select>
-                    </label>
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Type</span>
-                      <select value={filters.source} onChange={(event) => setFilter('source', event.target.value as FormSource | '')} className={FIELD}>
-                        <option value="">Automatic and Manual</option>
-                        {FORM_SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </select>
-                    </label>
-                  </div>
-                  <div className="flex items-center gap-3 border-t border-slate-200 px-4 py-3">
-                    <button type="button" onClick={clearAll} className="h-10 flex-1 rounded-md border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                      Clear all
-                    </button>
-                    <button type="button" onClick={() => setFiltersOpen(false)} className="h-10 flex-1 rounded-md bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700">
-                      Show {filtered.length} {filtered.length === 1 ? 'response' : 'responses'}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
+              </FilterField>
+              <FilterField label="Institute">
+                <select value={filters.institute} onChange={(event) => setFilter('institute', event.target.value)} className={FILTER_SELECT}>
+                  <option value="">All institutes</option>
+                  {instituteOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </FilterField>
+              <div className="grid grid-cols-2 gap-3">
+                <FilterField label="Photos sent">
+                  <select value={filters.status} onChange={(event) => setFilter('status', event.target.value as FormStatus | '')} className={FILTER_SELECT}>
+                    <option value="">All</option>
+                    {FORM_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </FilterField>
+                <FilterField label="Type">
+                  <select value={filters.source} onChange={(event) => setFilter('source', event.target.value as FormSource | '')} className={FILTER_SELECT}>
+                    <option value="">All</option>
+                    {FORM_SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </FilterField>
+              </div>
+              <FilterField label="Reason for not sending">
+                <select value={filters.reason} onChange={(event) => setFilter('reason', event.target.value as FormReason | '')} className={FILTER_SELECT}>
+                  <option value="">All reasons</option>
+                  {FORM_REASON_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </FilterField>
+            </FilterPopover>
           </div>
           {(activeFilterCount > 0 || search) && (
             <button
@@ -529,13 +483,13 @@ export default function FormResponsesSection() {
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => { void exportCsv(); }}
-            disabled={exporting || filtered.length === 0}
+            onClick={() => setExportOpen(true)}
+            aria-haspopup="dialog"
             aria-label="Export form responses"
             className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:h-9 sm:rounded-md"
           >
             <Download size={18} className="sm:size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{exporting ? 'Exporting…' : 'Export'}</span>
+            <span className="hidden sm:inline">Export</span>
           </button>
           <button
             type="button"
@@ -549,8 +503,8 @@ export default function FormResponsesSection() {
         </div>
       </div>
 
-      {(error || exportError) && (
-        <p role="alert" className="mb-3 shrink-0 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error || exportError}</p>
+      {error && (
+        <p role="alert" className="mb-3 shrink-0 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</p>
       )}
 
       <ul className="flex flex-col gap-2.5 pb-2 md:hidden" aria-label="Form responses">
@@ -558,7 +512,7 @@ export default function FormResponsesSection() {
         {!loading && filtered.length === 0 && (
           <li className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{rows.length ? 'No responses match these filters.' : 'No responses in this period.'}</li>
         )}
-        {filtered.map((row) => (
+        {paging.pageRows.map((row) => (
           <li key={row._id} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -581,8 +535,10 @@ export default function FormResponsesSection() {
           </li>
         ))}
       </ul>
+      <div className="md:hidden">{pagination('rounded-xl border border-slate-200 bg-white')}</div>
 
-      <div className="hidden min-h-[16rem] flex-1 overflow-auto overscroll-contain rounded-lg border border-slate-200 bg-white shadow-sm md:block" tabIndex={0} aria-label="Form responses, scrollable">
+      <div className="hidden min-h-[16rem] flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:flex">
+      <div ref={tableScrollRef} className="min-h-0 flex-1 overflow-auto overscroll-contain" tabIndex={0} aria-label="Form responses, scrollable">
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead>
             <tr className="h-10">
@@ -591,7 +547,7 @@ export default function FormResponsesSection() {
                   key={column.key}
                   scope="col"
                   aria-sort={sort?.key === column.key ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-                  className="sticky top-0 z-10 bg-slate-50 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226_232_240)] first:pl-4 last:pr-4"
+                  className="sticky top-0 z-10 whitespace-nowrap bg-[#f5f8fd] px-3 text-xs font-semibold uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226_232_240)] first:pl-4 last:pr-4"
                 >
                   <ColumnHeader
                     label={column.label}
@@ -612,7 +568,7 @@ export default function FormResponsesSection() {
             {!loading && filtered.length === 0 && (
               <tr><td colSpan={columns.length} className="p-8 text-center text-sm text-slate-400">{rows.length ? 'No responses match these filters.' : 'No responses in this period.'}</td></tr>
             )}
-            {filtered.map((row, index) => {
+            {paging.pageRows.map((row, index) => {
               const cell = `px-3 py-2.5 first:pl-4 last:pr-4 align-middle ${index === 0 ? '' : 'shadow-[inset_0_1px_0_0_rgb(241_245_249)]'}`;
               return (
                 <tr key={row._id} className="hover:bg-slate-50">
@@ -634,9 +590,10 @@ export default function FormResponsesSection() {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 shrink-0 text-xs text-slate-500">
-        Showing {filtered.length} of {rows.length} response{rows.length === 1 ? '' : 's'}
-      </p>
+      {pagination('border-t border-slate-200')}
+      </div>
+
+      <FormResponsesExportDialog open={exportOpen} onClose={closeExport} />
 
       <FormResponsesImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={() => setReloadKey((key) => key + 1)} />
 

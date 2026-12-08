@@ -3,7 +3,7 @@ import multer from "multer";
 import { rateLimit } from "express-rate-limit";
 import { asyncRoute, createDocument } from "../utils.js";
 import { requireSuperAdmin } from "../middleware/auth.js";
-import { isPhotoStorageConfigured } from "../services/photoStorage.js";
+import { getPhotoUrl, isPhotoStorageConfigured } from "../services/photoStorage.js";
 import { isValidDateKey, localDateKey } from "../services/instructorReports.js";
 import { wakeFormPeopleWorker } from "../services/formPeopleWorker.js";
 import {
@@ -11,6 +11,7 @@ import {
   ensureFormLinks,
   findFormLink,
   findFormResponse,
+  findSharedFormPhoto,
   FORM_IMPORT_MAX_ROWS,
   FORM_MAX_FILE_BYTES,
   FORM_MAX_PHOTOS,
@@ -108,6 +109,23 @@ function instituteView(college) {
 function limitsView() {
   return { max_photos: FORM_MAX_PHOTOS, max_file_mb: FORM_MAX_FILE_BYTES / (1024 * 1024) };
 }
+
+// A permanent photo link from an export: checked, then sent on to a fresh
+// five-minute storage link (see formPhotoSharePath).
+publicFormRouter.get(
+  "/photos/:responseId/:photoId/:signature",
+  readLimiter,
+  asyncRoute(async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
+    const { responseId, photoId, signature } = req.params;
+    const photo = await findSharedFormPhoto(req.app.locals.db, responseId, photoId, signature);
+    if (!photo) return res.status(404).type("text/plain").send("This photo link is not valid, or the photo is no longer kept.");
+    const url = await getPhotoUrl(photo.key, { expiresIn: 300 });
+    if (!url) return res.status(503).type("text/plain").send("The photo cannot be opened right now. Please try again in a few minutes.");
+    return res.redirect(302, url);
+  })
+);
 
 publicFormRouter.get(
   "/:token",

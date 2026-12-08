@@ -10,7 +10,9 @@ import { describeRequest } from "../src/services/auditLog.js";
 import { localDateKey } from "../src/services/instructorReports.js";
 import {
   buildImportedResponse,
+  findSharedFormPhoto,
   formInstructors,
+  formPhotoSharePath,
   formPhotoImage,
   mapWithLimit,
   pendingPeopleFields,
@@ -418,4 +420,43 @@ test("storage work runs several at a time and keeps the order", async () => {
   assert.deepEqual(results, [50, 10, 40, 20, 30, 0, 60]);
   assert.equal(most, 3);
   assert.deepEqual(await mapWithLimit([], 4, async () => 1), []);
+});
+
+test("an exported photo has a permanent link that only opens that photo", async () => {
+  const db = await seededDatabase();
+  await db.collection("form_responses").insertOne({
+    _id: "resp1", college_id: "c1", form_date: "2026-11-23", status: "yes",
+    photos: [{ id: "p1", key: "forms/c1/2026-11-23/p1.jpg" }, { id: "p2", key: "forms/c1/2026-11-23/p2.jpg" }],
+  });
+  const path = formPhotoSharePath("resp1", "p1");
+  const match = /^\/api\/v2\/forms\/photos\/resp1\/p1\/([A-Za-z0-9_-]{32})$/.exec(path);
+  assert.ok(match, path);
+  const signature = match[1];
+  assert.equal(formPhotoSharePath("resp1", "p1"), path, "the same photo always gets the same link");
+  assert.equal((await findSharedFormPhoto(db, "resp1", "p1", signature))?.key, "forms/c1/2026-11-23/p1.jpg");
+  assert.equal(await findSharedFormPhoto(db, "resp1", "p2", signature), null, "a link cannot be changed to reach another photo");
+  assert.equal(await findSharedFormPhoto(db, "resp1", "p1", `${signature.slice(0, 31)}x`), null);
+  assert.equal(await findSharedFormPhoto(db, "resp1", "p9", formPhotoSharePath("resp1", "p9").split("/").pop()), null, "a removed photo opens nothing");
+  assert.equal(formPhotoSharePath("../x", "p1"), null);
+
+  const app = express();
+  app.locals.db = db;
+  app.use("/api/v2/forms", publicFormRouter);
+  const server = await new Promise((resolve) => {
+    const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
+  });
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const tampered = await fetch(`${origin}/api/v2/forms/photos/resp1/p2/${signature}`, { redirect: "manual" });
+    assert.equal(tampered.status, 404);
+    assert.equal(tampered.headers.get("cache-control"), "no-store");
+    // A right link is sent on to a fresh storage link, or (storage switched off) asked to try later; never 404.
+    const right = await fetch(`${origin}${path}`, { redirect: "manual" });
+    if (right.status === 302) assert.match(right.headers.get("location"), /^https:\/\//);
+    else assert.equal(right.status, 503);
+  } finally {
+    server.close();
+  }
+  assert.equal(loggedPath(path), "/api/v2/forms/photos/resp1/p1/<token>", "the signature stays out of the logs");
+  assert.equal(loggedPath("/api/v2/forms/abcdefghijklmnopqrstuvwx"), "/api/v2/forms/<token>");
 });

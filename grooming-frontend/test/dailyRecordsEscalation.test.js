@@ -101,7 +101,7 @@ test('the table shows the column after Status, and the panel filters on it', () 
   assert.match(table, /\+ \(escalationFilter \? 1 : 0\)/, 'the Filters badge counts it');
 
   const drawer = read('src/components/AttendanceFilterDrawer.tsx');
-  assert.ok(drawer.includes('>Escalation</span>'));
+  assert.ok(drawer.includes('<FilterField label="Escalation">'));
   assert.ok(drawer.includes('ESCALATION_FILTER_OPTIONS.map'));
 });
 

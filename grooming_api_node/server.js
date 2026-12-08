@@ -44,7 +44,8 @@ const config = runtimeConfig();
 export function loggedPath(path) {
   return String(path)
     .replace(/^(\/api\/v2\/reports\/)(?!cron(?:\/|$))[^/]+/, "$1<token>")
-    .replace(/^(\/api\/v2\/forms\/)[^/]+/, "$1<token>")
+    .replace(/^(\/api\/v2\/forms\/photos\/[^/]+\/[^/]+\/)[^/]+/, "$1<token>")
+    .replace(/^(\/api\/v2\/forms\/)(?!photos\/)[^/]+/, "$1<token>")
     .replace(/^(\/api\/v2\/auth\/reset-password\/)[^/]+/, "$1<token>");
 }
 

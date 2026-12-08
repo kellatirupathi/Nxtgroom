@@ -3,6 +3,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The app's accent colour. Every screen uses the `indigo-*` classes for it, so
+   this one block sets it everywhere: a clear blue that sits with the light-blue
+   sidebar. */
+@theme {
+  --color-indigo-50: #eff6ff;
+  --color-indigo-100: #dbeafe;
+  --color-indigo-200: #bfdbfe;
+  --color-indigo-300: #93c5fd;
+  --color-indigo-400: #60a5fa;
+  --color-indigo-500: #3b82f6;
+  --color-indigo-600: #2563eb;
+  --color-indigo-700: #1d4ed8;
+  --color-indigo-800: #1e40af;
+  --color-indigo-900: #1e3a8a;
+  --color-indigo-950: #172554;
+}
+
 :root {
   --bottom-nav-height: clamp(3.75rem, 3.25rem + 2.2vw, 4.5rem);
   --bottom-nav-icon: clamp(24px, 20px + 1vw, 30px);
@@ -26,9 +43,21 @@
 }
 
 body {
-  background-color: #f9fafb;
+  background-color: #f7f9fc;
   color: #111827;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Thin, quiet scroll bars in tables, lists and panels on laptops and desktops. */
+@media (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+  *::-webkit-scrollbar { width: 8px; height: 8px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 9999px; border: 2px solid transparent; background-clip: padding-box; }
+  *::-webkit-scrollbar-thumb:hover { background-color: #94a3b8; }
 }
 
 @keyframes loader-sweep {
