@@ -153,6 +153,11 @@ test('an export links each picture by its permanent link on the API, and keeps s
   };
   const [, row] = formResponsesTable([response], ['Appearance Picture'], { linkBase: 'https://api.example.com/' });
   assert.deepEqual(row, ['https://api.example.com/api/v2/forms/photos/r1/p1/abc , https://r2.example/p2 , https://drive.google.com/open?id=9']);
+
+  // With the bucket's public address set, the public Cloudflare link comes first.
+  response.photos[0].public_url = 'https://pub-1.r2.dev/forms/c1/2026-11-23/p1.jpg';
+  const [, publicRow] = formResponsesTable([response], ['Appearance Picture'], { linkBase: 'https://api.example.com' });
+  assert.deepEqual(publicRow, ['https://pub-1.r2.dev/forms/c1/2026-11-23/p1.jpg , https://r2.example/p2 , https://drive.google.com/open?id=9']);
 });
 
 test('pages: at most seven page buttons, with gaps', async () => {

@@ -159,7 +159,7 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
         setError('There are no responses in these dates, so nothing was exported.');
         return;
       }
-      // Picture links are the permanent ones on the API, so they keep working once shared.
+      // Picture links are permanent (public Cloudflare links, else the API's own), so they keep working once shared.
       const options = { linkBase: API_BASE || window.location.origin };
       if (type === 'csv') {
         await saveCsvFile(`${fileName}.csv`, formResponsesCsv(rows, columns, options));

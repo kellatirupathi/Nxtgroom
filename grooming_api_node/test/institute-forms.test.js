@@ -25,7 +25,9 @@ import {
   readFormAnswers,
   readKeptPhotoIds,
   resolveFormDate,
+  serializeFormResponse,
 } from "../src/services/instituteForms.js";
+import { publicPhotoUrl } from "../src/services/photoStorage.js";
 import { loggedPath } from "../server.js";
 
 const PREFIX = "forms-";
@@ -459,4 +461,25 @@ test("an exported photo has a permanent link that only opens that photo", async 
   }
   assert.equal(loggedPath(path), "/api/v2/forms/photos/resp1/p1/<token>", "the signature stays out of the logs");
   assert.equal(loggedPath("/api/v2/forms/abcdefghijklmnopqrstuvwx"), "/api/v2/forms/<token>");
+});
+
+test("with the bucket's public address set, each photo also carries its public Cloudflare link", async () => {
+  const saved = process.env.R2_PUBLIC_URL;
+  try {
+    process.env.R2_PUBLIC_URL = "https://pub-abc.r2.dev/";
+    assert.equal(publicPhotoUrl("forms/c1/2026-11-23/p 1.jpg"), "https://pub-abc.r2.dev/forms/c1/2026-11-23/p%201.jpg");
+    const serialized = await serializeFormResponse(
+      { _id: "resp1", college_id: "c1", form_date: "2026-11-23", status: "yes", photos: [{ id: "p1", key: "forms/c1/2026-11-23/p1.jpg" }] },
+      { collegeName: "Aurora University" },
+    );
+    assert.equal(serialized.photos[0].public_url, "https://pub-abc.r2.dev/forms/c1/2026-11-23/p1.jpg");
+    assert.match(serialized.photos[0].share_path, /^\/api\/v2\/forms\/photos\/resp1\/p1\//);
+    process.env.R2_PUBLIC_URL = "http://pub-abc.r2.dev";
+    assert.equal(publicPhotoUrl("forms/x.jpg"), null, "only HTTPS");
+    process.env.R2_PUBLIC_URL = "";
+    assert.equal(publicPhotoUrl("forms/x.jpg"), null, "off when not set");
+  } finally {
+    if (saved === undefined) delete process.env.R2_PUBLIC_URL;
+    else process.env.R2_PUBLIC_URL = saved;
+  }
 });

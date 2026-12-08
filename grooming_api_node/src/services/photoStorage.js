@@ -116,6 +116,28 @@ export async function getPhotoUrl(key, { expiresIn = 900 } = {}) {
   }
 }
 
+// The bucket's public address (R2 › bucket › Settings › Public Development URL,
+// or a custom domain), e.g. https://pub-xxxx.r2.dev. Only HTTPS, no path.
+export function photoPublicBase() {
+  const raw = String(process.env.R2_PUBLIC_URL || "").trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.search || url.hash || url.username || url.password) return null;
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+// A stored photo's permanent public Cloudflare link (anyone with it can view
+// it; it never expires), or null when R2_PUBLIC_URL is not set.
+export function publicPhotoUrl(key) {
+  const base = photoPublicBase();
+  if (!base || typeof key !== "string" || !key) return null;
+  return `${base}/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 export async function downloadPhoto(key) {
   if (!isPhotoStorageConfigured()) throw new Error("Photo storage is not configured");
   if (!key) throw new Error("Photo key is required");

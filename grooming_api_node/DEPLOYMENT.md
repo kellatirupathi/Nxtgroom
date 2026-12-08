@@ -381,6 +381,7 @@ with an insecure fallback.
 | `R2_BUCKET` | Required | Private attendance-photo bucket name |
 | `R2_ACCESS_KEY_ID` | Required, secret | R2 object read/write/delete credential |
 | `R2_SECRET_ACCESS_KEY` | Required, secret | Matching R2 secret credential |
+| `R2_PUBLIC_URL` | Optional | The bucket's public HTTPS address (Public Development URL or custom domain). Form Responses exports link pictures straight to it; blank uses the API's permanent photo links |
 | `R2_TIMEOUT_MS` | Optional | Defaults to `15000`; permitted range is 2000–60000 |
 | `AWS_REGION` | Required | SES region, for example `ap-south-1` |
 | `AWS_ACCESS_KEY_ID` | Required, secret | Rotated dedicated IAM access key |

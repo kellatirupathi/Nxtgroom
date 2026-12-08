@@ -77,7 +77,9 @@ export type PeopleStatus = 'pending' | 'done' | 'failed';
 
 export interface FormPhoto {
   id: string;
-  /** The photo's permanent link on the API (anyone with it can view), for exports. */
+  /** The photo's permanent public Cloudflare link (when the bucket's public address is set), for exports. */
+  public_url?: string | null;
+  /** The photo's permanent link on the API (anyone with it can view), for exports without a public address. */
   share_path?: string | null;
   url: string | null;
   thumb_url: string | null;
@@ -384,9 +386,11 @@ export interface ExportOptions {
   linkBase?: string;
 }
 
-// A photo's link in an export: the permanent one when there is one, so the
-// link keeps working after the export is shared.
+// A photo's link in an export, one that keeps working after the export is
+// shared: its public Cloudflare link, else its permanent link on the API, else
+// the short-lived storage link.
 function exportPhotoLink(photo: FormPhoto, linkBase: string): string | null {
+  if (photo.public_url) return photo.public_url;
   return photo.share_path ? `${linkBase.replace(/\/+$/, '')}${photo.share_path}` : photo.url;
 }
 

@@ -18,7 +18,7 @@ import sharp from "sharp";
 import { createDocument } from "../utils.js";
 import { runtimeConfig } from "../config/env.js";
 import { isValidDateKey } from "./instructorReports.js";
-import { deletePhoto, getPhotoUrl, uploadPhoto } from "./photoStorage.js";
+import { deletePhoto, getPhotoUrl, publicPhotoUrl, uploadPhoto } from "./photoStorage.js";
 
 // Photos one day's response can hold. The form sends them a few at a time
 // (each request stays under the proxy's 10 MB limit), so at most
@@ -401,6 +401,7 @@ export async function serializeFormResponse(doc, { collegeName, expiresIn = 3600
   const photos = await Promise.all((doc.photos || []).map(async (photo) => ({
     id: photo.id,
     share_path: formPhotoSharePath(doc._id, photo.id),
+    public_url: publicPhotoUrl(photo.key),
     url: await getPhotoUrl(photo.key, { expiresIn }),
     thumb_url: photo.thumb_key ? await getPhotoUrl(photo.thumb_key, { expiresIn }) : null,
     people_status: peopleStatusView(photo),
