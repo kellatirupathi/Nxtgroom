@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { CheckCircle2, Download, ExternalLink, FileSpreadsheet, FileText, Loader2, X } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Loader2, X } from 'lucide-react';
 import { apiFetch } from '../api';
 import { API_BASE } from '../config';
 import { saveCsvFile } from '../attendanceExport';
@@ -175,24 +175,6 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
     }
   };
 
-  const typeCard = (value: ExportType, label: string, hint: string, icon: ReactNode, disabled = false) => {
-    const chosen = type === value;
-    return (
-      <label
-        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
-          disabled ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60' : chosen ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500' : 'border-slate-300 hover:border-slate-400'
-        }`}
-      >
-        <input type="radio" name="export-type" value={value} checked={chosen} disabled={disabled} onChange={() => setType(value)} className="sr-only" />
-        <span className={chosen && !disabled ? 'text-indigo-600' : 'text-slate-500'}>{icon}</span>
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold text-slate-800">{label}</span>
-          <span className="block text-xs text-slate-500">{hint}</span>
-        </span>
-      </label>
-    );
-  };
-
   return (
     <div
       className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
@@ -246,22 +228,23 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
                 />
               </Section>
 
-              <Section title="Date">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Date">
-                  {PRESETS.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={preset === option.value}
-                      onClick={() => setPreset(option.value)}
-                      className={`h-9 rounded-lg border px-2 text-[13px] font-semibold transition-colors ${
-                        preset === option.value ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-300 text-slate-600 hover:border-slate-400'
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
+              <div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-2 block text-[13px] font-semibold text-slate-700">Date</span>
+                    <select value={preset} onChange={(event) => setPreset(event.target.value as ExportPreset)} className={INPUT}>
+                      {PRESETS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-[13px] font-semibold text-slate-700">Type</span>
+                    <select value={type} onChange={(event) => setType(event.target.value as ExportType)} className={INPUT}>
+                      <option value="sheets" disabled={sheetsClientId === null}>
+                        {sheetsClientId === null ? 'Google Sheets (not set up)' : 'Google Sheets'}
+                      </option>
+                      <option value="csv">CSV file</option>
+                    </select>
+                  </label>
                 </div>
                 {preset === 'custom' && (
                   <div className="mt-3 grid grid-cols-2 gap-3">
@@ -275,20 +258,7 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
                     </label>
                   </div>
                 )}
-              </Section>
-
-              <Section title="Type">
-                <div className="grid grid-cols-2 gap-2">
-                  {typeCard(
-                    'sheets',
-                    'Google Sheets',
-                    sheetsClientId === null ? 'Not set up yet' : 'A new sheet in your Drive',
-                    <FileSpreadsheet size={20} aria-hidden="true" />,
-                    sheetsClientId === null,
-                  )}
-                  {typeCard('csv', 'CSV file', 'Downloads to this device', <FileText size={20} aria-hidden="true" />)}
-                </div>
-              </Section>
+              </div>
 
               <Section
                 title={`Columns (${columns.length} of ${FORM_EXPORT_COLUMNS.length})`}
