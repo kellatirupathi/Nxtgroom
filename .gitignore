@@ -3,6 +3,9 @@
 **/.env.*
 !**/.env.example
 
+# One-off data for scripts (colleagues' contact emails): stays on the machine that runs them
+grooming_api_node/scripts/data/
+
 # Dependencies and generated output
 **/node_modules/
 **/dist/

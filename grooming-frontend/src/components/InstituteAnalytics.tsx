@@ -19,6 +19,10 @@ import { instituteCsv, instituteExportFileName } from '../lib/instituteExport';
 import { saveCsvFile } from '../attendanceExport';
 import DateRangeFilter from './DateRangeFilter';
 import InstituteFormDialog from './InstituteFormDialog';
+import FormReminderDialog from './FormReminderDialog';
+import RowActionsMenu from './RowActionsMenu';
+import type { College, CollegeContact } from '../types';
+import { describeDays, reminderSettings } from '../lib/instituteContacts';
 import {
   datePresetFromQuery,
   datePresetToQuery,
@@ -149,6 +153,21 @@ function FormLinkActions({ link, name }: { link: FormLink | undefined; name: str
   );
 }
 
+// The institute's contacts: one small line each, role then email.
+function ContactLines({ contacts }: { contacts: CollegeContact[] | undefined }) {
+  if (!contacts?.length) return <span className="text-xs text-slate-400">—</span>;
+  return (
+    <ul className="space-y-0.5 py-1.5">
+      {contacts.map((contact) => (
+        <li key={`${contact.role}|${contact.email}`} className="flex items-center gap-1.5 text-xs text-slate-700">
+          <span className="min-w-[2.25rem] rounded bg-slate-100 px-1.5 py-px text-center text-[10px] font-bold uppercase text-slate-600">{contact.role}</span>
+          <span className="truncate" title={contact.email}>{contact.email}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function InstituteAnalytics() {
   const [initial] = useState(() => datePresetFromQuery(window.location.search, localDateValue()));
   const [sort, setSort] = useState<InstituteSort>(() => instituteSortFromQuery(window.location.search));
@@ -166,7 +185,32 @@ export default function InstituteAnalytics() {
   const [reloadKey, setReloadKey] = useState(0);
   const [filters, setFilters] = useState<InstituteFilters>(NO_INSTITUTE_FILTERS);
   const [formLinks, setFormLinks] = useState<Map<string, FormLink>>(() => new Map());
+  // Each institute's record: its location, contacts and Mail settings.
+  const [colleges, setColleges] = useState<Map<string, College>>(() => new Map());
+  const [editing, setEditing] = useState<College | null>(null);
+  const [mailFor, setMailFor] = useState<College | null>(null);
   const hasResult = useRef(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch<College[]>('/api/v2/colleges', { signal: controller.signal })
+      .then((rows) => {
+        if (!controller.signal.aborted && Array.isArray(rows)) {
+          setColleges(new Map(rows.map((college) => [String(college._id), college])));
+        }
+      })
+      .catch(() => { });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const updateCollege = (college: College) => setColleges((current) => new Map(current).set(String(college._id), college));
+  const rowActions = (collegeId: string) => {
+    const college = colleges.get(collegeId);
+    return [
+      { key: 'edit', label: 'Edit', icon: 'edit' as const, disabled: !college, onSelect: () => { if (college) setEditing(college); } },
+      { key: 'mail', label: 'Mail', icon: 'mail' as const, disabled: !college, onSelect: () => { if (college) setMailFor(college); } },
+    ];
+  };
 
   // Each institute's public form link (created the first time it is listed).
   useEffect(() => {
@@ -367,6 +411,27 @@ export default function InstituteAnalytics() {
         }}
       />
 
+      <InstituteFormDialog
+        open={Boolean(editing)}
+        college={editing}
+        onClose={() => setEditing(null)}
+        onSaved={(college) => {
+          updateCollege(college);
+          setEditing(null);
+          setReloadKey((key) => key + 1);
+        }}
+      />
+
+      <FormReminderDialog
+        college={mailFor}
+        onClose={() => setMailFor(null)}
+        onSaved={(collegeId, settings) => {
+          const college = colleges.get(collegeId);
+          if (college) updateCollege({ ...college, form_reminder: settings });
+          setMailFor(null);
+        }}
+      />
+
       <label className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 md:hidden">
         <ArrowUpDown size={16} className="text-slate-500" aria-hidden="true" />
         <span className="sr-only">Sort institutes</span>
@@ -404,9 +469,12 @@ export default function InstituteAnalytics() {
                 <li key={row.college_id} className={`rounded-2xl border bg-white px-4 py-3.5 ${flagged ? 'border-rose-200' : 'border-slate-200'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="min-w-0 text-base font-bold text-slate-900">{row.name}</p>
-                    {flagged && (
-                      <span className="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">Needs attention</span>
-                    )}
+                    <span className="flex shrink-0 items-center gap-1">
+                      {flagged && (
+                        <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700">Needs attention</span>
+                      )}
+                      <RowActionsMenu label={`Actions for ${row.name}`} actions={rowActions(row.college_id)} />
+                    </span>
                   </div>
                   <p className="mt-2.5 flex justify-between text-xs font-semibold text-slate-500">
                     <span>Present</span>
@@ -428,6 +496,12 @@ export default function InstituteAnalytics() {
                       <b className={`tabular-nums ${row.low_enrolment ? 'text-amber-700' : 'text-slate-900'}`}>{row.enrolled_percent}%</b> faces enrolled
                     </span>
                   </p>
+                  {Boolean(colleges.get(row.college_id)?.contacts?.length) && (
+                    <div className="mt-2.5 border-t border-slate-100 pt-2">
+                      <span className="text-xs font-semibold text-slate-500">Contacts</span>
+                      <ContactLines contacts={colleges.get(row.college_id)?.contacts} />
+                    </div>
+                  )}
                   <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
                     <span className="text-xs font-semibold text-slate-500">Form link</span>
                     <FormLinkActions link={formLinks.get(row.college_id)} name={row.name} />
@@ -441,7 +515,7 @@ export default function InstituteAnalytics() {
             tabIndex={0}
             aria-label="Institutes, scrollable"
           >
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-[1180px] text-left text-sm">
               <thead>
                 <tr style={{ height: INSTITUTE_HEADER_HEIGHT }}>
                   {INSTITUTE_COLUMNS.map((column) => {
@@ -468,16 +542,28 @@ export default function InstituteAnalytics() {
                   })}
                   <th
                     scope="col"
-                    className="sticky top-0 z-10 bg-slate-50 px-3 text-xs last:pr-4 font-bold uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226_232_240)]"
+                    className="sticky top-0 z-10 bg-slate-50 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226_232_240)]"
+                  >
+                    Contacts
+                  </th>
+                  <th
+                    scope="col"
+                    className="sticky top-0 z-10 bg-slate-50 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226_232_240)]"
                   >
                     Form link
+                  </th>
+                  <th
+                    scope="col"
+                    className="sticky top-0 z-10 bg-slate-50 px-3 pr-4 text-right text-xs font-bold uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_0_rgb(226_232_240)]"
+                  >
+                    Actions
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {tableRows.length === 0 && (
                   <tr>
-                    <td colSpan={INSTITUTE_COLUMNS.length + 1} className="p-8 text-center text-sm text-slate-400">No institutes match these filters.</td>
+                    <td colSpan={INSTITUTE_COLUMNS.length + 3} className="p-8 text-center text-sm text-slate-400">No institutes match these filters.</td>
                   </tr>
                 )}
                 {tableRows.map((row, index) => {
@@ -512,8 +598,27 @@ export default function InstituteAnalytics() {
                           </span>
                         )}
                       </td>
+                      <td className={`${cell} max-w-[300px]`}>
+                        <ContactLines contacts={colleges.get(row.college_id)?.contacts} />
+                      </td>
                       <td className={cell}>
                         <FormLinkActions link={formLinks.get(row.college_id)} name={row.name} />
+                      </td>
+                      <td className={`${cell} text-right`}>
+                        <span className="inline-flex items-center gap-2">
+                          {(() => {
+                            const settings = reminderSettings(colleges.get(row.college_id));
+                            return (
+                              <span
+                                className={`hidden text-[11px] font-semibold xl:inline ${settings.enabled ? 'text-emerald-700' : 'text-slate-400'}`}
+                                title={settings.enabled ? `Form reminder email at 6:30 pm, ${describeDays(settings.days)}` : 'Form reminder email is off'}
+                              >
+                                {settings.enabled ? `Mail · ${describeDays(settings.days)}` : 'Mail off'}
+                              </span>
+                            );
+                          })()}
+                          <RowActionsMenu label={`Actions for ${row.name}`} actions={rowActions(row.college_id)} />
+                        </span>
                       </td>
                     </tr>
                   );

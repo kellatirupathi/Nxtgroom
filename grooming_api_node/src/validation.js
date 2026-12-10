@@ -1,8 +1,26 @@
 import { z } from "zod";
 
+// One of an institute's contacts: a role (CO, PM, PMA…) and an email. They
+// receive the institute's 6:30 pm "form not filled" email.
+export const collegeContactSchema = z.object({
+  role: z.string().trim().min(1, "Enter a role for each contact").max(40),
+  email: z.string().trim().email("Enter a valid email for each contact").max(254).transform((value) => value.toLowerCase()),
+});
+
 export const collegeSchema = z.object({
   name: z.string().trim().min(2).max(120),
   location: z.string().trim().min(2).max(160),
+  // Left out (as Settings › Institutes does), the saved contacts are kept.
+  contacts: z.array(collegeContactSchema).max(20).optional().transform((contacts) => {
+    if (!contacts) return contacts;
+    const seen = new Set();
+    return contacts.filter((contact) => {
+      const key = `${contact.role.toLowerCase()}|${contact.email}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }),
 });
 
 export const boaSchema = z.object({

@@ -26,10 +26,19 @@ export type AttendanceStatus =
 
 export type ImageQuality = 'ADEQUATE' | 'RETAKE_RECOMMENDED';
 
+/** One of an institute's contacts (CO, PM, PMA…): they get its 6:30 pm "form not filled" email. */
+export interface CollegeContact {
+  role: string;
+  email: string;
+}
+
 export interface College {
   _id: string;
   name: string;
   location: string;
+  contacts?: CollegeContact[];
+  /** The 6:30 pm email: on or off, and weekdays (0 = Sunday … 6 = Saturday). Missing: on, Monday to Saturday. */
+  form_reminder?: { enabled?: boolean; days?: number[] };
 }
 
 export interface Boa {

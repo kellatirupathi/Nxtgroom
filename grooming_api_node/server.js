@@ -33,6 +33,7 @@ import { startMailWorker } from "./src/services/mailWorker.js";
 import { startFormPeopleWorker } from "./src/services/formPeopleWorker.js";
 import { startDailyReportScheduler } from "./src/services/dailyReportScheduler.js";
 import { startAttendanceReminderScheduler } from "./src/services/attendanceReminders.js";
+import { startFormReminderScheduler } from "./src/services/formReminders.js";
 import { checkPhotoStorageConnection } from "./src/services/photoStorage.js";
 import { getWorkerReadiness } from "./src/services/workerHealth.js";
 import { createDocument } from "./src/utils.js";
@@ -326,6 +327,7 @@ export async function startServer() {
     startMailWorker(db),
     startDailyReportScheduler(db),
     startAttendanceReminderScheduler(db),
+    startFormReminderScheduler(db),
     startFormPeopleWorker(db),
   ];
   server.requestTimeout = HTTP_REQUEST_TIMEOUT_MS;

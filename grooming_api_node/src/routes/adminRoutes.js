@@ -21,6 +21,7 @@ import {
   validateConfigSettings,
 } from "../services/configSettings.js";
 import { addHoliday, listHolidays, removeHoliday } from "../services/holidays.js";
+import { saveFormReminder, validateFormReminder } from "../services/formReminders.js";
 import { listAuditLog } from "../services/auditLog.js";
 import {
   attendanceReminderView,
@@ -595,6 +596,20 @@ adminRouter.put(
     }
     clearDashboardCache();
     return res.json({ message: "College updated successfully" });
+  })
+);
+
+// Institutes › ⋮ › Mail: whether the institute's contacts get the 6:30 pm
+// "form not filled" email, and on which days (0 = Sunday … 6 = Saturday).
+adminRouter.put(
+  "/colleges/:collegeId/form-reminder",
+  requireSuperAdmin,
+  asyncRoute(async (req, res) => {
+    const result = validateFormReminder(req.body);
+    if (!result.valid) return res.status(422).json({ detail: result.detail });
+    const saved = await saveFormReminder(req.app.locals.db, req.params.collegeId, result.value, req.currentUser.email);
+    if (!saved) return res.status(404).json({ detail: "College not found" });
+    return res.json(saved);
   })
 );
 

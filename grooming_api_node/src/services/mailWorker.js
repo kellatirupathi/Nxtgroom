@@ -4,6 +4,7 @@ import {
   sendAttendanceReminderEmail,
   sendDailyReportEmail,
   sendEscalationEmail,
+  sendFormReminderEmail,
   sendGroomingAlertEmail,
   sendPasswordResetEmail,
   sendWeeklyReportEmail,
@@ -22,6 +23,7 @@ import { createWorkerMonitor } from "./workerHealth.js";
 import { createIdleBackoff, createWakeSignal } from "./workerPacing.js";
 import { openSecret } from "./secretBox.js";
 import { getNotificationSettings, shouldSendNotification } from "./notificationSettings.js";
+import { formReminderNoLongerNeeded } from "./formReminders.js";
 import { completeDeliveryRunIfDone, getDeliveryRun, recordDeliveryOutcome } from "../stores/deliveryRunStore.js";
 
 const WORKER_ID = randomUUID();
@@ -35,6 +37,7 @@ const SUPPORTED_TYPES = new Set([
   "daily_report",
   "daily_report_campus",
   "checkin_reminder",
+  "form_reminder",
 ]);
 
 export function canonicalReportUrl(reportUrl) {
@@ -165,6 +168,7 @@ async function deliver(db, job) {
   if (job.type === "daily_report") return deliverDailyReport(db, job);
   if (job.type === "daily_report_campus") return deliverCampusDailyReport(db, job);
   if (job.type === "checkin_reminder") return sendAttendanceReminderEmail(job.to_email, job.payload);
+  if (job.type === "form_reminder") return sendFormReminderEmail(job.to_email, job.payload);
   if (job.type === "password_reset") return sendPasswordResetEmail(job.to_email, passwordResetPayload(job.payload));
   if (job.type === "weekly_report") return sendWeeklyReportEmail(job.to_email, deliveryPayload(job));
   if (job.type === "grooming_alert") return sendGroomingAlertEmail(job.to_email, deliveryPayload(job));
@@ -208,6 +212,11 @@ async function processMail(db, job) {
   try {
     if (job.type === "checkin_reminder" && await checkedInSinceQueued(db, job.payload)) {
       await db.collection("mail_jobs").deleteOne({ _id: job._id, worker_id: WORKER_ID });
+      return;
+    }
+    if (job.type === "form_reminder" && await formReminderNoLongerNeeded(db, job.payload)) {
+      await db.collection("mail_jobs").deleteOne({ _id: job._id, worker_id: WORKER_ID });
+      if (job.run_id) await recordRunTerminal(db, job.run_id, "skipped", new Date());
       return;
     }
     if (await instructorAlertSwitchedOff(db, job)) {

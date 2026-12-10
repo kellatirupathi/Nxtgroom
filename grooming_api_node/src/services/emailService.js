@@ -264,7 +264,7 @@ async function sendEmail(toEmail, content) {
     const startedAt = Date.now();
     const input = {
       Source: config.fromEmail,
-      Destination: { ToAddresses: [toEmail] },
+      Destination: { ToAddresses: Array.isArray(toEmail) ? toEmail : [toEmail] },
       Message: {
         Subject: { Charset: "UTF-8", Data: content.subject },
         Body: {
@@ -788,4 +788,58 @@ export function sendEscalationEmail(toEmail, payload) {
 
 export function sendAttendanceReminderEmail(toEmail, payload) {
   return sendEmail(toEmail, buildAttendanceReminderEmail(payload));
+}
+
+function longDate(dateKey) {
+  const parsed = new Date(`${dateKey}T12:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return String(dateKey || "");
+  return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(parsed);
+}
+
+// The 6:30 pm email to an institute's contacts when its daily grooming-photo
+// form has not been sent: friendly, short, with one button to the form.
+export function buildFormReminderEmail({ institute, date, formUrl }) {
+  const name = String(institute || "your institute");
+  const day = longDate(date);
+  return {
+    subject: `Reminder: today's grooming photo form for ${name} is pending`,
+    text: [
+      `Dear ${name} team,`,
+      "",
+      `This is a friendly reminder that today's grooming photo form for ${name} (${day}) has not been submitted yet.`,
+      "",
+      "It takes only a minute: please upload today's photos, or, if photos could not be taken, select the reason.",
+      "",
+      `Submit today's form: ${formUrl}`,
+      "",
+      "If the form has been submitted in the last few minutes, please ignore this email.",
+      "",
+      "Thank you for your support in keeping our grooming standards consistent.",
+      "",
+      "Warm regards,",
+      "NxtWave Administration",
+    ].join("\n"),
+    html: `
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1f2937;max-width:560px">
+        <p>Dear ${escapeHtml(name)} team,</p>
+        <p>This is a friendly reminder that today's grooming photo form for <strong>${escapeHtml(name)}</strong>
+          (${escapeHtml(day)}) has not been submitted yet.</p>
+        <p>It takes only a minute: please upload today's photos, or, if photos could not be taken, select the reason.</p>
+        <p style="margin:22px 0">
+          <a href="${escapeHtml(formUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Submit today's form</a>
+        </p>
+        <p style="color:#64748b;font-size:12px">If the button does not open, copy this link into your browser:<br>
+          <a href="${escapeHtml(formUrl)}" style="color:#2563eb;word-break:break-all">${escapeHtml(formUrl)}</a></p>
+        <p style="color:#64748b;font-size:12px">If the form has been submitted in the last few minutes, please ignore this email.</p>
+        <p>Thank you for your support in keeping our grooming standards consistent.</p>
+        <p>Warm regards,<br>NxtWave Administration</p>
+      </div>
+    `,
+  };
+}
+
+// toEmail: one address, or several separated by commas (all in "To").
+export function sendFormReminderEmail(toEmail, payload) {
+  const recipients = String(toEmail || "").split(",").map((value) => value.trim()).filter(Boolean);
+  return sendEmail(recipients.length > 1 ? recipients : recipients[0], buildFormReminderEmail(payload));
 }
