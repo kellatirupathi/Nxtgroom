@@ -252,7 +252,22 @@ function getSesClient(config) {
   return sesClient;
 }
 
-async function sendEmail(toEmail, content) {
+// SES rejects a message that names the same address twice, so a CC address
+// that is already a recipient is left out of CC.
+export function sesDestination(toEmail, cc = []) {
+  const to = (Array.isArray(toEmail) ? toEmail : [toEmail]).filter(Boolean);
+  const taken = new Set(to.map((email) => String(email).trim().toLowerCase()));
+  const ccAddresses = [];
+  for (const email of cc) {
+    const key = String(email || "").trim().toLowerCase();
+    if (!key || taken.has(key)) continue;
+    taken.add(key);
+    ccAddresses.push(key);
+  }
+  return ccAddresses.length ? { ToAddresses: to, CcAddresses: ccAddresses } : { ToAddresses: to };
+}
+
+async function sendEmail(toEmail, content, { cc = [] } = {}) {
   if (!toEmail) return { sent: false, reason: "missing_recipient" };
   const config = getSesConfig();
   if (!config.region || !config.fromEmail) {
@@ -264,7 +279,7 @@ async function sendEmail(toEmail, content) {
     const startedAt = Date.now();
     const input = {
       Source: config.fromEmail,
-      Destination: { ToAddresses: Array.isArray(toEmail) ? toEmail : [toEmail] },
+      Destination: sesDestination(toEmail, cc),
       Message: {
         Subject: { Charset: "UTF-8", Data: content.subject },
         Body: {
@@ -838,8 +853,25 @@ export function buildFormReminderEmail({ institute, date, formUrl }) {
   };
 }
 
+const CC_EMAIL_PATTERN = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+// FORM_REMINDER_CC: comma-separated addresses copied on every form reminder.
+// Entries that are not valid email addresses are ignored.
+export function formReminderCcEmails(raw = process.env.FORM_REMINDER_CC) {
+  const emails = String(raw || "")
+    .split(/[,;\s]+/)
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => CC_EMAIL_PATTERN.test(value));
+  return [...new Set(emails)];
+}
+
 // toEmail: one address, or several separated by commas (all in "To").
+// The FORM_REMINDER_CC addresses are copied on every reminder.
 export function sendFormReminderEmail(toEmail, payload) {
   const recipients = String(toEmail || "").split(",").map((value) => value.trim()).filter(Boolean);
-  return sendEmail(recipients.length > 1 ? recipients : recipients[0], buildFormReminderEmail(payload));
+  return sendEmail(
+    recipients.length > 1 ? recipients : recipients[0],
+    buildFormReminderEmail(payload),
+    { cc: formReminderCcEmails() }
+  );
 }

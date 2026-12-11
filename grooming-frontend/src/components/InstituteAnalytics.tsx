@@ -22,7 +22,6 @@ import InstituteFormDialog from './InstituteFormDialog';
 import FormReminderDialog from './FormReminderDialog';
 import RowActionsMenu from './RowActionsMenu';
 import type { College, CollegeContact } from '../types';
-import { describeDays, reminderSettings } from '../lib/instituteContacts';
 import {
   datePresetFromQuery,
   datePresetToQuery,
@@ -605,20 +604,7 @@ export default function InstituteAnalytics() {
                         <FormLinkActions link={formLinks.get(row.college_id)} name={row.name} />
                       </td>
                       <td className={`${cell} text-right`}>
-                        <span className="inline-flex items-center gap-2">
-                          {(() => {
-                            const settings = reminderSettings(colleges.get(row.college_id));
-                            return (
-                              <span
-                                className={`hidden text-[11px] font-semibold xl:inline ${settings.enabled ? 'text-emerald-700' : 'text-slate-400'}`}
-                                title={settings.enabled ? `Form reminder email at 6:30 pm, ${describeDays(settings.days)}` : 'Form reminder email is off'}
-                              >
-                                {settings.enabled ? `Mail · ${describeDays(settings.days)}` : 'Mail off'}
-                              </span>
-                            );
-                          })()}
-                          <RowActionsMenu label={`Actions for ${row.name}`} actions={rowActions(row.college_id)} />
-                        </span>
+                        <RowActionsMenu label={`Actions for ${row.name}`} actions={rowActions(row.college_id)} />
                       </td>
                     </tr>
                   );

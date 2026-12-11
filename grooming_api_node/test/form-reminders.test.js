@@ -16,7 +16,7 @@ import {
   validateFormReminder,
   weekdayOf,
 } from "../src/services/formReminders.js";
-import { buildFormReminderEmail } from "../src/services/emailService.js";
+import { buildFormReminderEmail, formReminderCcEmails, sesDestination } from "../src/services/emailService.js";
 import { collegeSchema } from "../src/validation.js";
 
 const PREFIX = "reminders-";
@@ -131,4 +131,19 @@ test("the email is friendly, names the institute and the day, and links the form
   assert.match(email.text, /https:\/\/app\.example\.com\/form\/aurora-university\/abc/);
   assert.match(email.html, /Submit today's form/);
   assert.match(email.html, /href="https:\/\/app\.example\.com\/form\/aurora-university\/abc"/);
+});
+
+test("form reminder CC addresses come from FORM_REMINDER_CC and never repeat a recipient", () => {
+  assert.deepEqual(formReminderCcEmails(""), []);
+  assert.deepEqual(formReminderCcEmails(undefined), []);
+  assert.deepEqual(
+    formReminderCcEmails(" Prastuti.Upreti@nxtwave.co.in, gadde.navya@nxtwave.co.in ,not-an-email, gadde.navya@nxtwave.co.in"),
+    ["prastuti.upreti@nxtwave.co.in", "gadde.navya@nxtwave.co.in"]
+  );
+
+  assert.deepEqual(sesDestination("co@example.com"), { ToAddresses: ["co@example.com"] });
+  assert.deepEqual(
+    sesDestination(["co@example.com", "pm@example.com"], ["cc1@example.com", "PM@example.com", "cc2@example.com"]),
+    { ToAddresses: ["co@example.com", "pm@example.com"], CcAddresses: ["cc1@example.com", "cc2@example.com"] }
+  );
 });
