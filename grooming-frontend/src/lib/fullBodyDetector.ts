@@ -37,6 +37,7 @@ import { drawTurned, turnedSize, uprightScore, type QuarterTurn } from './frameT
 import { assessBody, describeBodyProblem } from './bodyCompleteness.ts';
 import { assessCapturePosture, type CapturePosture } from './capturePosture.ts';
 import { bodyRegionsFromKeypoints, type BodyRegions } from './bodyRegions.ts';
+import { backgroundDetectorSupported, startBackgroundDetector } from './backgroundDetector.ts';
 
 export const MIN_BODY_SPAN_RATIO = 0.48;
 export const HEAD_KEYPOINTS = ['nose', 'left_eye', 'right_eye'];
@@ -77,6 +78,7 @@ const ANALYSIS_MAX_SIDE = 480;
 const MULTI_POSE_MAX_DIMENSION = 320;
 
 let detectorPromise: Promise<Detector | null> | null = null;
+let pageDetectorPromise: Promise<Detector | null> | null = null;
 let detectorSettled = false;
 let tfCore: TfCore | null = null;
 const preparedShapes = new Map<string, Promise<void>>();
@@ -163,8 +165,10 @@ export function primeFullBodyDetector(
   return preparing;
 }
 
-export function loadFullBodyDetector(): Promise<Detector | null> {
-  detectorPromise ||= (async () => {
+// The detector that runs on the page, on the graphics chip. Safari uses it,
+// and so does any browser whose background detector cannot start.
+function loadPageDetector(): Promise<Detector | null> {
+  pageDetectorPromise ||= (async () => {
     try {
       const [poseDetection] = await Promise.all([
         import('@tensorflow-models/pose-detection'),
@@ -200,6 +204,28 @@ export function loadFullBodyDetector(): Promise<Detector | null> {
         await primeFullBodyDetector(detector, window.innerWidth, window.innerHeight);
       }
       return detector;
+    } catch {
+      return null;
+    }
+  })();
+  return pageDetectorPromise;
+}
+
+// Where it can, the detection runs in a background worker on the processor,
+// so the graphics chip is left to the live camera picture (see
+// lib/poseWorker.ts). Otherwise it runs on the page as it always has.
+export function loadFullBodyDetector(): Promise<Detector | null> {
+  detectorPromise ||= (async () => {
+    try {
+      if (backgroundDetectorSupported()) {
+        const background = await startBackgroundDetector({
+          createWorker: () => new Worker(new URL('./poseWorker.ts', import.meta.url), { type: 'module' }),
+          model: { modelUrl: MOVENET_MODEL_URL, maxDimension: MULTI_POSE_MAX_DIMENSION, minPoseScore: 0.15 },
+          fallback: loadPageDetector,
+        });
+        if (background) return background;
+      }
+      return await loadPageDetector();
     } catch {
       return null;
     } finally {

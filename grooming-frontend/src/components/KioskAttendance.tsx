@@ -139,7 +139,7 @@ export default function KioskAttendance({ onExit, facing, onFlip }: KioskAttenda
       <TurnedLayer turn={turn} className="pointer-events-none z-10">
         <div className="pointer-events-none absolute inset-x-3 top-[calc(max(0.75rem,var(--inset-top))+4rem)] z-10 flex items-center justify-center text-white">
           <h2 className="sr-only">Attendance</h2>
-          <p className="flex items-center gap-1.5 rounded-full bg-slate-900/55 px-3 py-1.5 text-xs font-semibold backdrop-blur-sm">
+          <p className="flex items-center gap-1.5 rounded-full bg-slate-900/70 px-3 py-1.5 text-xs font-semibold">
             <MapPin size={14} className={fix ? 'text-emerald-400' : 'text-slate-300'} aria-hidden="true" />
             {fix ? `Live location · ${describeAccuracy(fix)}` : 'Locating…'}
           </p>
