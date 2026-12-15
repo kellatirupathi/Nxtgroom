@@ -7,6 +7,7 @@ import {
   FOLLOW_MIN_GAP_MS,
   followGap,
   planNextRead,
+  QUICK_LOOK_MAX_COST_MS,
   smoothedCost,
 } from '../src/lib/detectionPace.ts';
 import {
@@ -31,14 +32,15 @@ test('with nobody in view the camera looks exactly as often as it always did', (
 });
 
 test('with somebody in view the gap between full readings is filled with quick looks at the face', () => {
-  // A tablet that needs 60 ms a look: two quick looks, then the full reading on time.
-  const cost = 60;
+  // A device that needs 40 ms a look rests 40 ms between looks: two quick
+  // looks, then the full reading on time.
+  const cost = 40;
   const first = planNextRead({ sinceDecisionMs: 0, readCostMs: cost, personInView: true });
-  assert.deepEqual(first, { delayMs: 30, quick: true });
-  const second = planNextRead({ sinceDecisionMs: 30 + cost, readCostMs: cost, personInView: true });
-  assert.deepEqual(second, { delayMs: 30, quick: true });
-  const third = planNextRead({ sinceDecisionMs: 2 * (30 + cost), readCostMs: cost, personInView: true });
-  assert.deepEqual(third, { delayMs: 20, quick: false }, 'the full reading starts at 200 ms, as before');
+  assert.deepEqual(first, { delayMs: 40, quick: true });
+  const second = planNextRead({ sinceDecisionMs: 40 + cost, readCostMs: cost, personInView: true });
+  assert.deepEqual(second, { delayMs: 40, quick: true });
+  const third = planNextRead({ sinceDecisionMs: 2 * (40 + cost), readCostMs: cost, personInView: true });
+  assert.deepEqual(third, { delayMs: 40, quick: false }, 'the full reading starts at 200 ms, as before');
 });
 
 test('a full reading is never pushed back, however slow the tablet', () => {
@@ -55,14 +57,22 @@ test('a full reading is never pushed back, however slow the tablet', () => {
       looks += 1;
       assert.ok(since <= DECISION_INTERVAL_MS, `${cost} ms a look: a quick look overran the full reading`);
     }
-    if (cost >= 200) assert.equal(looks, 0, 'a tablet too slow for quick looks behaves as before');
-    if (cost <= 60) assert.ok(looks >= 2, `${cost} ms a look should fit at least two quick looks, got ${looks}`);
+    if (cost > QUICK_LOOK_MAX_COST_MS) assert.equal(looks, 0, 'a slow device makes no quick looks, so the live picture stays smooth');
+    if (cost <= 40) assert.ok(looks >= 2, `${cost} ms a look should fit at least two quick looks, got ${looks}`);
   }
+});
+
+test('quick looks never hold the graphics chip more than half the time', () => {
+  for (const cost of [5, 20, 40, 60, 80]) {
+    const plan = planNextRead({ sinceDecisionMs: 0, readCostMs: cost, personInView: true });
+    if (plan.quick) assert.ok(plan.delayMs >= cost, `${cost} ms a look rests only ${plan.delayMs} ms`);
+  }
+  assert.equal(planNextRead({ sinceDecisionMs: 0, readCostMs: 90, personInView: true }).quick, false);
 });
 
 test('the tablet rests between quick looks, within limits', () => {
   assert.equal(followGap(10), FOLLOW_MIN_GAP_MS);
-  assert.equal(followGap(80), 40);
+  assert.equal(followGap(80), 80, 'rests as long as a look takes');
   assert.equal(followGap(500), FOLLOW_MAX_GAP_MS);
   assert.equal(followGap(Number.NaN), FOLLOW_MIN_GAP_MS);
   assert.equal(smoothedCost(0, 80), 80, 'the first look is taken as it is');

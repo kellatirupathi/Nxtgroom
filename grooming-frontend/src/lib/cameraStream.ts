@@ -6,11 +6,26 @@ export const CAMERA_BUSY_ERRORS: ReadonlySet<string> = new Set([
 
 export const CAMERA_RETRY_DELAYS_MS: readonly number[] = [250, 500, 1000, 1500];
 
-export function cameraVideoConstraints(facing: 'user' | 'environment'): MediaTrackConstraints {
+// Browsers with ImageCapture (Chrome, Edge, the Android app) take the photo
+// as a separate full-resolution still from the camera, so their live video
+// only has to look smooth: Full HD is plenty, and a 4K preview made the
+// picture stutter while the body detection ran. Safari (iPhone, iPad) has no
+// ImageCapture and copies the photo from the video, so it keeps the larger
+// video for photo quality.
+export const STILL_CAMERA_VIDEO_LONG_SIDE = 1920;
+
+export function hasStillCamera(scope: { ImageCapture?: unknown } = globalThis as { ImageCapture?: unknown }): boolean {
+  return typeof scope.ImageCapture === 'function';
+}
+
+export function cameraVideoConstraints(
+  facing: 'user' | 'environment',
+  stillCamera = hasStillCamera(),
+): MediaTrackConstraints {
   return {
     facingMode: { ideal: facing },
-    width: { ideal: 2560 },
-    height: { ideal: 1440 },
+    width: { ideal: stillCamera ? 1920 : 2560 },
+    height: { ideal: stillCamera ? 1080 : 1440 },
     frameRate: { ideal: 30 },
   };
 }
@@ -65,6 +80,7 @@ function currentSize(track: TunableTrack): { width: number; height: number } {
 export function videoSizeCandidates(
   capabilities: Record<string, unknown>,
   current: { width: number; height: number },
+  maxLongSide = MAX_VIDEO_LONG_SIDE,
 ): { width: number; height: number }[] {
   const capWidth = maxOf(capabilities.width);
   const capHeight = maxOf(capabilities.height);
@@ -76,7 +92,7 @@ export function videoSizeCandidates(
     ? [native, ...VIDEO_SIZES]
     : VIDEO_SIZES;
   return sizes
-    .filter(([long]) => long <= MAX_VIDEO_LONG_SIDE && long > currentLong)
+    .filter(([long]) => long <= Math.min(maxLongSide, MAX_VIDEO_LONG_SIDE) && long > currentLong)
     .map(([long, short]) => (portrait ? { width: short, height: long } : { width: long, height: short }))
     .filter(({ width, height }) => {
       const fitsAsIs = width <= capWidth && height <= capHeight;
@@ -85,7 +101,10 @@ export function videoSizeCandidates(
     });
 }
 
-export async function raiseCameraResolution(track: TunableTrack | null | undefined): Promise<{ width: number; height: number } | null> {
+export async function raiseCameraResolution(
+  track: TunableTrack | null | undefined,
+  maxLongSide = MAX_VIDEO_LONG_SIDE,
+): Promise<{ width: number; height: number } | null> {
   if (!track || typeof track.getCapabilities !== 'function' || typeof track.applyConstraints !== 'function') return null;
   let capabilities: Record<string, unknown>;
   try {
@@ -94,7 +113,7 @@ export async function raiseCameraResolution(track: TunableTrack | null | undefin
     return null;
   }
   const before = currentSize(track);
-  for (const size of videoSizeCandidates(capabilities, before)) {
+  for (const size of videoSizeCandidates(capabilities, before, maxLongSide)) {
     try {
       await track.applyConstraints({ width: { exact: size.width }, height: { exact: size.height } });
       const after = currentSize(track);
@@ -105,9 +124,12 @@ export async function raiseCameraResolution(track: TunableTrack | null | undefin
   return null;
 }
 
-export async function tuneCameraTrack(track: TunableTrack | null | undefined): Promise<void> {
+export async function tuneCameraTrack(
+  track: TunableTrack | null | undefined,
+  stillCamera = hasStillCamera(),
+): Promise<void> {
   if (!track || typeof track.getCapabilities !== 'function' || typeof track.applyConstraints !== 'function') return;
-  await raiseCameraResolution(track).catch(() => null);
+  await raiseCameraResolution(track, stillCamera ? STILL_CAMERA_VIDEO_LONG_SIDE : MAX_VIDEO_LONG_SIDE).catch(() => null);
   let capabilities: Record<string, unknown>;
   try {
     capabilities = track.getCapabilities() as Record<string, unknown>;

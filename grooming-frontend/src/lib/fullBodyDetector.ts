@@ -520,8 +520,9 @@ export async function readFrame(
         width: Math.max(1, Math.round(crop.width * scale)),
         height: Math.max(1, Math.round(crop.height * scale)),
       }, options?.turn ?? 0);
-      canvas.width = analysed.width;
-      canvas.height = analysed.height;
+      // Resizing a canvas allocates it again, so only when the size changes.
+      if (canvas.width !== analysed.width) canvas.width = analysed.width;
+      if (canvas.height !== analysed.height) canvas.height = analysed.height;
       const context = canvas.getContext('2d');
       if (context) {
         turn = options?.turn ?? 0;
