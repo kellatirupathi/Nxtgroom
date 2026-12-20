@@ -124,6 +124,14 @@ export async function getCurrentUser(req, res, next) {
       ...(typeof user.can_delete_checkout === "boolean"
         ? { can_delete_checkout: user.can_delete_checkout }
         : {}),
+      // Pages the super admin switched off for this user (see pageAccess.js).
+      hiddenPages: Array.isArray(user.hidden_pages)
+        ? user.hidden_pages.filter((page) => typeof page === "string")
+        : [],
+      // Developer pages (API keys, Webhooks) the super admin turned on for them.
+      grantedPages: Array.isArray(user.granted_pages)
+        ? user.granted_pages.filter((page) => typeof page === "string")
+        : [],
     };
     return next();
   } catch (error) {

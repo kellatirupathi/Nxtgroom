@@ -50,18 +50,18 @@ export default function PhotoViewer({ attendanceId, kind, path, auth = true, tit
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/70 p-4"
+      className="modal-overlay z-[80] bg-slate-900/70"
       role="dialog"
       aria-modal="true"
       aria-labelledby="photo-viewer-title"
     >
-      <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-md bg-white shadow-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3">
+      <div className="modal-panel max-w-lg">
+        <div className="modal-header">
           <div className="min-w-0">
-            <h2 id="photo-viewer-title" className="truncate text-sm font-bold text-slate-800">
+            <h2 id="photo-viewer-title" className="modal-title block truncate">
               {title}
             </h2>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="modal-subtitle text-xs">
               {kind === 'checkin' ? 'Check-in photo' : 'Check-out photo'}
               {subtitle ? ` · ${subtitle}` : ''}
             </p>
@@ -70,7 +70,7 @@ export default function PhotoViewer({ attendanceId, kind, path, auth = true, tit
             type="button"
             onClick={onClose}
             aria-label="Close photo"
-            className="-m-1 shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="modal-close"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -100,7 +100,7 @@ export default function PhotoViewer({ attendanceId, kind, path, auth = true, tit
           )}
         </div>
 
-        <p className="border-t border-slate-100 px-4 py-2 text-center text-[11px] text-slate-400">
+        <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-center text-[11px] text-slate-400">
           This link is temporary and expires shortly.
         </p>
       </div>

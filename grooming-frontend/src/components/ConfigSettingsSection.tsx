@@ -3,6 +3,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { apiFetch, apiJson } from '../api';
 import AiModelSettings from './AiModelSettings';
 import InstructorCategoriesSection from './InstructorCategoriesSection';
+import SupportEmailSettings from './support/SupportEmailSettings';
 import { Toggle } from './SettingsPage';
 import { useToast } from './useToast';
 import type { ConfigSettings } from '../types';
@@ -57,6 +58,7 @@ export default function ConfigSettingsSection() {
   return (
     <>
     <AiModelSettings />
+    <SupportEmailSettings />
     <section aria-labelledby="config-settings">
       <h3 id="config-settings" className="flex items-center gap-2 text-sm font-bold text-slate-800 mb-3">
         <SlidersHorizontal size={16} className="text-indigo-600" aria-hidden="true" />

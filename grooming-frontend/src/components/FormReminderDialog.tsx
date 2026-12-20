@@ -70,27 +70,27 @@ export default function FormReminderDialog({ college, onClose, onSaved }: FormRe
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
+      className="sheet modal-overlay z-[70]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="form-reminder-title"
       onClick={() => { if (!saving) onClose(); }}
     >
-      <div className="flex w-full max-w-md flex-col overflow-hidden rounded-t-xl bg-white shadow-xl sm:rounded-xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+      <div className="sheet-panel modal-panel max-w-md" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header">
           <div className="min-w-0">
-            <h2 id="form-reminder-title" className="flex items-center gap-2 text-base font-bold text-slate-800">
+            <h2 id="form-reminder-title" className="modal-title">
               <Mail size={18} className="text-indigo-600" aria-hidden="true" />
               Mail
             </h2>
-            <p className="mt-0.5 truncate text-sm text-slate-500" title={college.name}>{college.name}</p>
+            <p className="modal-subtitle truncate" title={college.name}>{college.name}</p>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50">
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="modal-close">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-y-5 px-5 py-4">
+        <div className="modal-body space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-slate-800">Form reminder email</p>
@@ -109,7 +109,7 @@ export default function FormReminderDialog({ college, onClose, onSaved }: FormRe
           </div>
 
           <div className={enabled ? '' : 'pointer-events-none opacity-50'}>
-            <p className="mb-2 text-[13px] font-semibold text-slate-700">Days</p>
+            <p className="field-label">Days</p>
             <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Days">
               {WEEKDAYS.map((day) => {
                 const chosen = days.includes(day.value);
@@ -121,7 +121,7 @@ export default function FormReminderDialog({ college, onClose, onSaved }: FormRe
                     aria-label={day.label}
                     disabled={!enabled}
                     onClick={() => toggleDay(day.value)}
-                    className={`h-9 rounded-lg border text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    className={`h-9 rounded-md border text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                       chosen ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-300 text-slate-500 hover:border-slate-400'
                     }`}
                   >
@@ -133,7 +133,7 @@ export default function FormReminderDialog({ college, onClose, onSaved }: FormRe
           </div>
 
           <div>
-            <p className="mb-1.5 text-[13px] font-semibold text-slate-700">Sent to</p>
+            <p className="field-label">Sent to</p>
             {contacts.length ? (
               <ul className="space-y-1">
                 {contacts.map((contact) => (
@@ -144,24 +144,24 @@ export default function FormReminderDialog({ college, onClose, onSaved }: FormRe
                 ))}
               </ul>
             ) : (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                 No contacts yet. Add them with ⋮ › Edit, or no email can be sent.
               </p>
             )}
           </div>
 
-          {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</p>}
+          {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
-          <button type="button" onClick={onClose} disabled={saving} className="h-10 rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-200/60 disabled:opacity-50">
+        <div className="modal-footer">
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary">
             Cancel
           </button>
           <button
             type="button"
             onClick={() => { void submit(); }}
             disabled={saving}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+            className="btn-primary"
           >
             {saving && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
             Submit

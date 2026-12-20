@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { rateLimit } from "express-rate-limit";
+import { formResponseEvent } from "../services/webhookEvents.js";
 import { asyncRoute, createDocument } from "../utils.js";
 import { requireSuperAdmin } from "../middleware/auth.js";
 import { getPhotoUrl, isPhotoStorageConfigured } from "../services/photoStorage.js";
@@ -268,6 +269,7 @@ publicFormRouter.post(
     }
     // The people in the new photos are found now, in the background.
     if (added.length) wakeFormPeopleWorker();
+    if (!continuing) void formResponseEvent(db, saved, found.college.name);
     return res.status(existing ? 200 : 201).json({
       response: await serializeFormResponse(saved, { collegeName: found.college.name }),
     });

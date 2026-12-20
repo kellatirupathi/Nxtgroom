@@ -7,9 +7,9 @@ import { cleanContactRows, CONTACT_ROLE_SUGGESTIONS, MAX_CONTACTS, type ContactR
 
 const COLLEGES_PATH = '/api/v2/colleges';
 
-const INPUT_CLASS = 'w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all';
-const LABEL_CLASS = 'block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1';
-const CONTACT_INPUT = 'h-10 w-full rounded-md border border-slate-200 px-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all';
+const INPUT_CLASS = 'field-input';
+const LABEL_CLASS = 'field-label';
+const CONTACT_INPUT = 'field-input';
 
 interface InstituteFormDialogProps {
   open: boolean;
@@ -98,11 +98,11 @@ export default function InstituteFormDialog({ open, college, onClose, onSaved }:
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="institute-dialog-title">
-      <div className="bg-white rounded-md shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-          <h2 id="institute-dialog-title" className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
-            <Building2 size={20} className="text-indigo-600" aria-hidden="true" />
+    <div className="sheet modal-overlay z-50" role="dialog" aria-modal="true" aria-labelledby="institute-dialog-title">
+      <div className="sheet-panel modal-panel max-w-lg">
+        <div className="modal-header">
+          <h2 id="institute-dialog-title" className="modal-title">
+            <Building2 size={18} className="text-indigo-600" aria-hidden="true" />
             {isEdit ? 'Edit Institute' : 'Add New Institute'}
           </h2>
           <button
@@ -111,13 +111,14 @@ export default function InstituteFormDialog({ open, college, onClose, onSaved }:
             title="Close"
             onClick={close}
             disabled={submitting}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-600 shadow-sm transition-colors hover:border-rose-600 hover:bg-rose-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:opacity-50"
+            className="modal-close"
           >
-            <X size={18} strokeWidth={2.5} aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
+          <div className="modal-body">
           {error && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>}
           <div>
             <label htmlFor="institute-name" className={LABEL_CLASS}>
@@ -203,9 +204,10 @@ export default function InstituteFormDialog({ open, college, onClose, onSaved }:
             )}
           </fieldset>
 
-          <div className="pt-4 flex gap-3">
-            <button type="button" onClick={close} disabled={submitting} className="flex-1 px-4 py-3 rounded-md font-bold text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50">Cancel</button>
-            <button type="submit" disabled={submitting} className="flex-1 px-4 py-3 rounded-md font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-200 disabled:opacity-50">
+          </div>
+          <div className="modal-footer">
+            <button type="button" onClick={close} disabled={submitting} className="btn-secondary">Cancel</button>
+            <button type="submit" disabled={submitting} className="btn-primary">
               {submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Add Institute'}
             </button>
           </div>

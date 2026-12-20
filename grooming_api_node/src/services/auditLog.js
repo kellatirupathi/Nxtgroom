@@ -2,6 +2,7 @@ const COLLECTION = "audit_logs";
 const SKIPPED = [
   /^\/api\/v2\/attendance\/(auto|auto\/group|check-in|check-out)\/?$/,
   /^\/api\/v2\/instructors\/import\/preview\/?$/,
+  /^\/api\/v2\/developer\/webhooks\/[^/]+\/(test|deliveries)/,
 ];
 const SECRET_FIELDS = /password|token|secret|credential/i;
 let indexed = false;
@@ -24,6 +25,9 @@ const RESOURCES = [
   [/^\/api\/v2\/boas\/[^/]+\/password/, () => "BOA password"],
   [/^\/api\/v2\/boas/, () => "BOA user"],
   [/^\/api\/v2\/users\/[^/]+\/permissions/, () => "user permissions"],
+  [/^\/api\/v2\/developer\/keys/, () => "API key"],
+  [/^\/api\/v2\/developer\/webhooks\/[^/]+\/rotate-secret/, () => "webhook signing secret"],
+  [/^\/api\/v2\/developer\/webhooks/, () => "webhook"],
 ];
 
 const VERBS = { POST: "Created", PUT: "Updated", PATCH: "Updated", DELETE: "Deleted" };

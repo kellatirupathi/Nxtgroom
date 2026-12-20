@@ -467,16 +467,16 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
   const percent = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="import-dialog-title">
-      <div className="bg-white rounded-md shadow-xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[94vh]">
-        <div className="px-4 py-4 sm:p-6 border-b border-slate-100 flex justify-between items-center gap-3 bg-slate-50/50">
+    <div className="modal-overlay z-50 p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="import-dialog-title">
+      <div className="modal-panel max-h-[94dvh] max-w-5xl">
+        <div className="modal-header">
           <div className="min-w-0">
-            <h2 id="import-dialog-title" className="text-lg sm:text-xl font-extrabold text-slate-800 flex items-center gap-2">
-              <FileSpreadsheet size={20} className="text-indigo-600 shrink-0" aria-hidden="true" />
+            <h2 id="import-dialog-title" className="modal-title">
+              <FileSpreadsheet size={18} className="text-indigo-600 shrink-0" aria-hidden="true" />
               Import Instructors
             </h2>
             {sourceName && stage !== 'source' && (
-              <p className="mt-0.5 truncate text-xs font-medium text-slate-500">From {sourceName}</p>
+              <p className="modal-subtitle truncate text-xs">From {sourceName}</p>
             )}
           </div>
           <button
@@ -485,14 +485,14 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
             title={stage === 'importing' ? 'Stop the import first' : 'Close'}
             onClick={onClose}
             disabled={stage === 'importing'}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-600 shadow-sm transition-colors hover:border-rose-600 hover:bg-rose-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:opacity-50"
+            className="modal-close"
           >
-            <X size={18} strokeWidth={2.5} aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
         {stage === 'source' && (
-          <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+          <div className="modal-body space-y-4 sm:px-6">
             {sourceError && (
               <div role="alert" className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">
                 <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -527,7 +527,7 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
                   type="button"
                   onClick={() => fileInput.current?.click()}
                   disabled={busy}
-                  className="rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-60"
+                  className="btn-primary"
                 >
                   Choose CSV file
                 </button>
@@ -765,20 +765,20 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-4 sm:px-6">
+            <div className="modal-footer justify-between sm:px-6">
               <p className="text-sm text-slate-600">
                 <span className="font-bold text-slate-800">{ready.length}</span> ready ·{' '}
                 <span className={`font-bold ${flagged.length ? 'text-rose-700' : 'text-slate-800'}`}>{flagged.length}</span> flagged
               </p>
               <div className="flex gap-2">
-                <button type="button" onClick={startOver} className="rounded-md bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200">
+                <button type="button" onClick={startOver} className="btn-secondary">
                   Choose another file
                 </button>
                 <button
                   type="button"
                   onClick={() => { void importRows(); }}
                   disabled={!ready.length || rechecking.size > 0}
-                  className="rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-indigo-200 transition-colors hover:bg-indigo-700 disabled:opacity-50 disabled:shadow-none"
+                  className="btn-primary"
                 >
                   {importLabel(ready)}
                 </button>
@@ -836,11 +836,11 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
                 </div>
               )}
             </div>
-            <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-4 sm:px-6">
-              <button type="button" onClick={startOver} className="rounded-md bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200">
+            <div className="modal-footer sm:px-6">
+              <button type="button" onClick={startOver} className="btn-secondary">
                 Import another file
               </button>
-              <button type="button" onClick={onClose} className="rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-indigo-200 transition-colors hover:bg-indigo-700">
+              <button type="button" onClick={onClose} className="btn-primary">
                 Done
               </button>
             </div>

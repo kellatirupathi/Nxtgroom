@@ -135,7 +135,7 @@ test('the page has its own address, for administrators only, and no menu lists i
   assert.equal(tabForPath('/dashboard/escalations'), 'escalations');
   const app = source('App.tsx');
   assert.match(app, /const ADMIN_TABS = new Set\(\[[^\]]*'escalations'[^\]]*\]\)/);
-  assert.match(app, /activeTab === 'escalations' && isElevatedRole\(session\.role\)/);
+  assert.match(app, /viewTab === 'escalations' && isElevatedRole\(session\.role\)/);
   assert.match(app, /<EscalationsPage onBack=\{\(\) => navigate\('dashboard'\)\} \/>/);
   for (const menu of ['components/Sidebar.tsx', 'components/BottomNav.tsx']) {
     assert.ok(!source(menu).includes('escalations'), `${menu} must not list the page`);

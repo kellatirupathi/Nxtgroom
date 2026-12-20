@@ -12,6 +12,10 @@ export const TABS = {
   ESCALATIONS: 'escalations',
   INSTRUCTOR_RECORDS: 'instructor-records',
   FORM_RESPONSES: 'form-responses',
+  HELP_DESK: 'help-desk',
+  SUPPORT: 'support',
+  API_KEYS: 'api-keys',
+  WEBHOOKS: 'webhooks',
   MORE: 'more',
 } as const;
 
@@ -29,6 +33,10 @@ const TAB_TO_PATH: Record<Tab, string> = {
   [TABS.ESCALATIONS]: '/dashboard/escalations',
   [TABS.INSTRUCTOR_RECORDS]: '/instructors/records',
   [TABS.FORM_RESPONSES]: '/form-responses',
+  [TABS.HELP_DESK]: '/help-desk',
+  [TABS.SUPPORT]: '/support',
+  [TABS.API_KEYS]: '/developers/api-keys',
+  [TABS.WEBHOOKS]: '/developers/webhooks',
   [TABS.MORE]: '/more',
 };
 
@@ -138,6 +146,10 @@ const SUB_ROUTES: ReadonlyArray<[RegExp, Tab]> = [
   [/^\/settings\/institutes\/(new|[^/]+\/edit)$/, TABS.SETTINGS],
   // Form Responses was briefly a Settings section; old links open the page.
   [/^\/settings\/responses$/, TABS.FORM_RESPONSES],
+  // Help Desk (BOA) and Support (admins): /help-desk/new, /help-desk/<ticket>, /support/<ticket>.
+  [/^\/help-desk\/[^/]+$/, TABS.HELP_DESK],
+  [/^\/support\/[^/]+$/, TABS.SUPPORT],
+  [/^\/developers$/, TABS.API_KEYS],
 ];
 
 export function tabForPath(pathname: string): Tab {

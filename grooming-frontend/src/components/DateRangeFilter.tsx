@@ -105,7 +105,7 @@ export default function DateRangeFilter({ preset, range, today, onChange }: Date
           role="dialog"
           aria-label="Filter by date"
           style={{ top: position.top, left: position.left }}
-          className="fixed z-[200] w-64 rounded-md border border-slate-200 bg-white p-1.5 shadow-xl"
+          className="fixed z-[200] w-64 rounded-lg border border-slate-200 bg-white p-1.5 shadow-[0_20px_40px_-12px_rgb(15_23_42_/_0.25)]"
         >
           {panelView === 'menu' ? (
             DATE_PRESETS.map((option) => (
@@ -137,31 +137,31 @@ export default function DateRangeFilter({ preset, range, today, onChange }: Date
 
               <div className="space-y-2 px-1 pb-1">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-slate-500">From</span>
+                  <span className="filter-label">From</span>
                   <input
                     type="date"
                     value={draft.from}
                     max={draft.to || today}
                     onChange={(event) => setDraft((current) => ({ ...current, from: event.target.value }))}
-                    className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                    className="field-input h-9 px-2"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-slate-500">To</span>
+                  <span className="filter-label">To</span>
                   <input
                     type="date"
                     value={draft.to}
                     min={draft.from || undefined}
                     max={today}
                     onChange={(event) => setDraft((current) => ({ ...current, to: event.target.value }))}
-                    className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                    className="field-input h-9 px-2"
                   />
                 </label>
                 <button
                   type="button"
                   onClick={applyCustom}
                   disabled={!draftValid}
-                  className="mt-2.5 w-full rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="btn-primary mt-1 h-9 w-full"
                 >
                   Apply range
                 </button>

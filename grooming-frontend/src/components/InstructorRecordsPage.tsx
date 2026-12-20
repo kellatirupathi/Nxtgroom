@@ -337,18 +337,18 @@ export default function InstructorRecordsPage() {
 
   return (
     <section className="flex h-full w-full flex-col gap-4" aria-labelledby="instructor-records-title">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-start gap-1 lg:flex-wrap lg:items-center lg:gap-3">
         <button
           type="button"
           onClick={goBack}
           aria-label="Back to Instructors"
-          className="flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 lg:ml-0 lg:h-10 lg:w-10 lg:rounded-md lg:border lg:border-slate-200 lg:bg-white lg:text-slate-600 lg:hover:bg-slate-50"
         >
-          <ArrowLeft size={18} aria-hidden="true" />
+          <ArrowLeft size={20} aria-hidden="true" />
         </button>
-        <div className="min-w-0">
-          <h2 id="instructor-records-title" className="flex items-center gap-2 text-lg font-bold text-slate-800 sm:text-xl">
-            <CalendarDays size={20} className="shrink-0 text-indigo-600" aria-hidden="true" />
+        <div className="min-w-0 pt-2 lg:pt-0">
+          <h2 id="instructor-records-title" className="flex items-center gap-2 text-xl font-extrabold text-slate-900 lg:font-bold lg:text-slate-800">
+            <CalendarDays size={20} className="hidden shrink-0 text-indigo-600 lg:block" aria-hidden="true" />
             <span className="truncate">{instructor ? `${instructor.name} · Records` : 'Instructor records'}</span>
           </h2>
           {instructor && (instructor.role || instructor.institute) && (

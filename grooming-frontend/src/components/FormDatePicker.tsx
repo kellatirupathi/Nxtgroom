@@ -88,7 +88,7 @@ export default function FormDatePicker({ id, value, today, min, disabled = false
         <div
           role="dialog"
           aria-label="Choose a date"
-          className="absolute left-0 top-full z-30 mt-2 w-[19rem] max-w-[calc(100vw-2.5rem)] rounded-xl border border-slate-200 bg-white p-4 shadow-xl"
+          className="absolute left-0 top-full z-30 mt-1.5 w-[19rem] max-w-[calc(100vw-2.5rem)] rounded-lg border border-slate-200 bg-white p-3 shadow-[0_20px_40px_-12px_rgb(15_23_42_/_0.25)]"
         >
           <div className="flex items-center justify-between">
             <button
@@ -96,11 +96,11 @@ export default function FormDatePicker({ id, value, today, min, disabled = false
               onClick={() => setView((current) => shiftMonth(current.year, current.month, -1))}
               disabled={atEarliest}
               aria-label="Previous month"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
-            <p className="text-base font-bold text-slate-900" aria-live="polite">
+            <p className="text-sm font-semibold text-slate-900" aria-live="polite">
               {MONTH_TITLES[view.month - 1]} {view.year}
             </p>
             <button
@@ -108,13 +108,13 @@ export default function FormDatePicker({ id, value, today, min, disabled = false
               onClick={() => setView((current) => shiftMonth(current.year, current.month, 1))}
               disabled={atLatest}
               aria-label="Next month"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
             >
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-7 gap-1 text-center" role="grid" aria-label={`${MONTH_TITLES[view.month - 1]} ${view.year}`}>
+          <div className="mt-2 grid grid-cols-7 gap-0.5 text-center" role="grid" aria-label={`${MONTH_TITLES[view.month - 1]} ${view.year}`}>
             {WEEKDAY_SHORT.map((name) => (
               <span key={name} className="py-1 text-xs font-medium text-slate-400" role="columnheader">{name}</span>
             ))}

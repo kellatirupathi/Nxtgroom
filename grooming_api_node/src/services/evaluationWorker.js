@@ -1,4 +1,5 @@
 import { holidayDates } from "./holidays.js";
+import { attendanceEvent } from "./webhookEvents.js";
 import { createHash, randomUUID } from "node:crypto";
 import { runtimeConfig } from "../config/env.js";
 import { PROMPT_VERSION } from "../prompts.js";
@@ -603,6 +604,7 @@ async function syncStoredEvaluation(db, job, evaluation, ownedStatus) {
       }
     );
     if (!attendanceUpdate.matchedCount) return false;
+    void attendanceEvent(db, "attendance.evaluated", job.attendance_id, { evaluated: "check_out" });
 
     const checkoutReportQueued = await enqueueNotification(db, {
       attendanceId: job.attendance_id,
@@ -676,6 +678,7 @@ async function syncStoredEvaluation(db, job, evaluation, ownedStatus) {
     }
   );
   if (!attendanceUpdate.matchedCount) return false;
+  void attendanceEvent(db, "attendance.evaluated", job.attendance_id, { evaluated: "check_in" });
   const checkinReportQueued = await enqueueNotification(db, {
     attendanceId: job.attendance_id,
     type: "checkin",

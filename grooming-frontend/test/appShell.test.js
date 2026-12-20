@@ -11,7 +11,8 @@ const nav = read('src/components/BottomNav.tsx');
 const mainClasses = [...shell.matchAll(/<main className="([^"]*)"/g)]
   .map((match) => match[1])
   .find((classes) => classes.includes('overflow-auto')) ?? '';
-const navBar = nav.match(/aria-label="Primary"\s+className="([^"]*)"/)?.[1] ?? '';
+const [navBar = '', navRail = ''] = [...nav.matchAll(/aria-label="Primary"\s+className="([^"]*)"/g)].map((match) => match[1]);
+const barCode = nav.slice(0, nav.indexOf('export function NavRail'));
 
 test('the shell is exactly the visible viewport and does not scroll itself', () => {
   assert.match(shell, /h-\[calc\(100dvh-var\(--shell-offset-top\)\)\]/);
@@ -44,13 +45,21 @@ test('the content area reserves no space for the bar, because it need not', () =
   assert.doesNotMatch(mainClasses, /pb-\d{2}/);
 });
 
-test('the bar is in the flow, keeps its height, and hides with the sidebar', () => {
+test('the bar is in the flow, keeps its height, and is for phones only', () => {
   assert.ok(navBar, 'the primary bar was not found; update this test');
   assert.doesNotMatch(navBar, /\bfixed\b/, 'a fixed bar overlays the page again');
   assert.doesNotMatch(navBar, /\babsolute\b/);
   assert.match(navBar, /\bshrink-0\b/);
-  assert.match(navBar, /\blg:hidden\b/);
+  assert.match(navBar, /\bmd:hidden\b/);
   assert.match(read('src/components/Sidebar.tsx'), /\bhidden lg:flex\b/);
+});
+
+test('tablets get a navigation rail between the phone bar and the sidebar', () => {
+  assert.ok(navRail, 'the navigation rail was not found; update this test');
+  assert.match(navRail, /\bhidden\b/);
+  assert.match(navRail, /\bmd:flex\b/);
+  assert.match(navRail, /\blg:hidden\b/);
+  assert.match(shell, /<NavRail /, 'the shell renders the rail');
 });
 
 test('the bar is opaque and pads the home-indicator strip', () => {
@@ -82,11 +91,11 @@ test('the bar is Home, Records, a raised Attendance camera, Instructors and More
   assert.ok(left.indexOf("label: 'Home'") > 0 && left.indexOf("label: 'Home'") < left.indexOf("label: 'Records'"), 'Home then Records on the left');
   assert.ok(right.indexOf("label: 'Instructors'") > 0 && right.indexOf("label: 'Instructors'") < right.indexOf("label: 'More'"), 'Instructors then More on the right');
   const order = ['visible(LEFT_ITEMS).map(renderItem)', "navigate('overview')", 'visible(RIGHT_ITEMS).map(renderItem)']
-    .map((piece) => nav.lastIndexOf(piece));
+    .map((piece) => barCode.lastIndexOf(piece));
   assert.ok(order.every((index) => index > 0), 'a bar group is missing');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'the camera sits between the left and right items');
   assert.ok(!nav.includes('role="menu"'), 'More is a page now, not a sheet over the bar');
-  assert.ok(shell.includes("activeTab === 'more'"), 'the shell renders the More page');
+  assert.ok(shell.includes("viewTab === 'more'"), 'the shell renders the More page');
 });
 
 test('the bar icons and labels scale with the screen', () => {

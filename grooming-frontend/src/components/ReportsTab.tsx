@@ -206,20 +206,20 @@ function CampusReportsModal({ date, day, state, onClose, onCopy, onExport, expor
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4"
+      className="sheet modal-overlay z-[70]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="campus-reports-title"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-md bg-white shadow-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+      <div className="sheet-panel modal-panel max-w-4xl">
+        <div className="modal-header">
           <div className="min-w-0">
-            <h2 id="campus-reports-title" className="flex items-center gap-2 text-lg font-bold text-slate-800">
+            <h2 id="campus-reports-title" className="modal-title">
               <Building2 size={18} className="shrink-0 text-indigo-600" aria-hidden="true" />
               Campus reports · {dateLabel}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="modal-subtitle text-xs">
               {day ? `${day.checkins} check-ins · ${day.checkouts} check-outs · ${day.not_checked_out} not checked out` : ''}
               {day && count !== undefined ? ' · ' : ''}
               {count !== undefined ? `${count} ${count === 1 ? 'campus' : 'campuses'}` : ''}
@@ -230,7 +230,7 @@ function CampusReportsModal({ date, day, state, onClose, onCopy, onExport, expor
             type="button"
             onClick={onClose}
             aria-label="Close campus reports"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="modal-close"
           >
             <X size={18} aria-hidden="true" />
           </button>

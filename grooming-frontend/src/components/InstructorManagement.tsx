@@ -672,11 +672,11 @@ export default function InstructorManagement() {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-labelledby="instructor-dialog-title">
-          <div className="bg-white rounded-md shadow-xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-              <h2 id="instructor-dialog-title" className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
-                <UserCog size={20} className="text-indigo-600" />
+        <div className="sheet modal-overlay z-50" role="dialog" aria-modal="true" aria-labelledby="instructor-dialog-title">
+          <div className="sheet-panel modal-panel max-w-3xl">
+            <div className="modal-header">
+              <h2 id="instructor-dialog-title" className="modal-title">
+                <UserCog size={18} className="text-indigo-600" aria-hidden="true" />
                 {isEditMode ? 'Edit Instructor' : 'Add New Instructor'}
               </h2>
               <button
@@ -684,24 +684,25 @@ export default function InstructorManagement() {
                 aria-label="Close instructor dialog"
                 title="Close"
                 onClick={closeModal}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-600 shadow-sm transition-colors hover:border-rose-600 hover:bg-rose-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+                className="modal-close"
               >
-                <X size={18} strokeWidth={2.5} aria-hidden="true" />
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
             
-            <form onSubmit={handleCreateOrUpdate} className="p-6 overflow-y-auto space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <form onSubmit={handleCreateOrUpdate} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Full Name</label>
-                  <input required maxLength={120} placeholder="John Doe" className="w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+                  <label className="field-label">Full Name</label>
+                  <input required maxLength={120} placeholder="John Doe" className="field-input" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Employee ID</label>
-                  <input required maxLength={50} placeholder="EMP123" className="w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all" value={formData.employee_id} onChange={e => setFormData({...formData, employee_id: e.target.value})} />
+                  <label className="field-label">Employee ID</label>
+                  <input required maxLength={50} placeholder="EMP123" className="field-input" value={formData.employee_id} onChange={e => setFormData({...formData, employee_id: e.target.value})} />
                 </div>
                 <div>
-                  <label htmlFor="instructor-user-id" className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">User ID (Optional)</label>
+                  <label htmlFor="instructor-user-id" className="field-label">User ID (Optional)</label>
                   <input
                     id="instructor-user-id"
                     maxLength={64}
@@ -710,20 +711,20 @@ export default function InstructorManagement() {
                     placeholder={isEditMode ? 'Not set' : 'Generated if left blank'}
                     readOnly={userIdLocked}
                     aria-describedby="instructor-user-id-hint"
-                    className={`w-full rounded-md border border-slate-200 p-3 text-sm outline-none transition-all ${userIdLocked ? 'bg-slate-50 text-slate-500 cursor-not-allowed' : 'focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500'}`}
+                    className={`field-input ${userIdLocked ? 'cursor-not-allowed bg-slate-50 text-slate-500 hover:border-slate-300 focus:border-slate-300 focus:ring-0' : ''}`}
                     value={formData.instructor_user_id}
                     onChange={e => setFormData({...formData, instructor_user_id: e.target.value})}
                   />
-                  <p id="instructor-user-id-hint" className="mt-1 text-[11px] text-slate-400">
+                  <p id="instructor-user-id-hint" className="field-hint">
                     {userIdLocked ? 'Set once; it links this instructor to Sync Data.' : isEditMode ? 'Optional. Fixed once saved.' : 'A random User ID is created if left blank.'}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Role</label>
-                  <select required className="w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
+                  <label className="field-label">Role</label>
+                  <select required className="field-input" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
                     <option value="" disabled>Select a role...</option>
                     {roleOptions.map((role: string) => (
                       <option key={role} value={role}>{role}</option>
@@ -731,16 +732,16 @@ export default function InstructorManagement() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Gender</label>
-                  <select required className="w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value})}>
+                  <label className="field-label">Gender</label>
+                  <select required className="field-input" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value})}>
                     <option value="" disabled>Select gender...</option>
                     <option value="MALE">Male</option>
                     <option value="FEMALE">Female</option>
                   </select>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="instructor-category" className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Category (Optional)</label>
-                  <select id="instructor-category" className="w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white" value={formData.instructor_category} onChange={e => setFormData({...formData, instructor_category: e.target.value})}>
+                  <label htmlFor="instructor-category" className="field-label">Category (Optional)</label>
+                  <select id="instructor-category" className="field-input" value={formData.instructor_category} onChange={e => setFormData({...formData, instructor_category: e.target.value})}>
                     <option value="">No category</option>
                     {categoryChoices.map((category) => (
                       <option key={category} value={category}>{category}</option>
@@ -750,7 +751,7 @@ export default function InstructorManagement() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Assign Institute</label>
+                <label className="field-label">Assign Institute</label>
                 <SearchableSelect
                     ariaLabel="Assign institute"
                     placeholder="Select an institute…"
@@ -760,14 +761,14 @@ export default function InstructorManagement() {
                   />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Email</label>
-                  <input required type="email" maxLength={254} placeholder="john@example.com" className="w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                  <label className="field-label">Email</label>
+                  <input required type="email" maxLength={254} placeholder="john@example.com" className="field-input" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Phone (Optional)</label>
-                  <input maxLength={30} placeholder="+1 234 567 8900" className="w-full rounded-md border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all" value={formData.phone_no} onChange={e => setFormData({...formData, phone_no: e.target.value})} />
+                  <label className="field-label">Phone (Optional)</label>
+                  <input maxLength={30} placeholder="+1 234 567 8900" className="field-input" value={formData.phone_no} onChange={e => setFormData({...formData, phone_no: e.target.value})} />
                 </div>
               </div>
 
@@ -778,9 +779,10 @@ export default function InstructorManagement() {
                 onFileSelected={setPendingPhoto}
               />
 
-              <div className="pt-6 flex gap-3">
-                <button type="button" onClick={closeModal} disabled={saving} className="flex-1 px-4 py-3 rounded-md font-bold text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50">Cancel</button>
-                <button type="submit" disabled={saving} className="flex-1 px-4 py-3 rounded-md font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-200 disabled:opacity-50">
+              </div>
+              <div className="modal-footer">
+                <button type="button" onClick={closeModal} disabled={saving} className="btn-secondary">Cancel</button>
+                <button type="submit" disabled={saving} className="btn-primary">
                   {saving ? 'Saving…' : isEditMode ? 'Save Changes' : 'Create Instructor'}
                 </button>
               </div>

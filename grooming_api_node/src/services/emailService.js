@@ -1,6 +1,7 @@
 import { SESClient, SendEmailCommand } from "@aws-sdk/client-ses";
 import { runtimeConfig } from "../config/env.js";
 import { incrementMetric, observeDuration } from "./telemetry.js";
+import { bodyToHtml, bodyToText } from "./supportBody.js";
 
 let sesClient = null;
 
@@ -874,4 +875,143 @@ export function sendFormReminderEmail(toEmail, payload) {
     buildFormReminderEmail(payload),
     { cc: formReminderCcEmails() }
   );
+}
+
+// ---- help desk ---------------------------------------------------------------
+
+const SUPPORT_STATUS_LABELS = { open: "Open", in_progress: "In progress", resolved: "Resolved" };
+
+function supportShell(inner) {
+  return `
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1f2937;max-width:600px">
+        ${inner}
+      </div>
+    `;
+}
+
+function supportButton(url, label) {
+  if (!url) return "";
+  return `<p style="margin:20px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#4f46e5;color:#ffffff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">${escapeHtml(label)}</a></p>`;
+}
+
+function supportMessageBlock(body, attachmentCount) {
+  const html = bodyToHtml(Array.isArray(body) ? body : []);
+  const pictures = attachmentCount
+    ? `<p style="margin:8px 0 0;color:#64748b;font-size:12px">${attachmentCount} picture${attachmentCount === 1 ? "" : "s"} attached - open the ticket to see ${attachmentCount === 1 ? "it" : "them"}.</p>`
+    : "";
+  return `<div style="border:1px solid #e2e8f0;border-left:3px solid #4f46e5;border-radius:6px;padding:12px 14px;margin:12px 0;background:#f8fafc">${html || "<p style=\"margin:0\">(no text)</p>"}${pictures}</div>`;
+}
+
+function supportPicturesLine(count) {
+  return count ? [`${count} picture${count === 1 ? "" : "s"} attached - open the ticket to see ${count === 1 ? "it" : "them"}.`] : [];
+}
+
+// To the support emails in Settings -> Config: a new ticket, or a reply from
+// the person who raised it.
+export function buildSupportStaffEmail({ event, code, subject, institute, requester = {}, source, message_body: body, attachment_count: pictures = 0, url }) {
+  const isNew = event !== "reply";
+  const heading = isNew ? `New help desk ticket ${code}` : `New reply on ticket ${code}`;
+  const from = [requester.name, requester.email, requester.mobile].filter(Boolean).join(" · ");
+  const via = source === "public" ? "Public support form" : "Help Desk (BOA account)";
+  return {
+    subject: `[${code}] ${isNew ? "New ticket" : "Reply"}: ${subject} - ${institute}`,
+    text: [
+      heading,
+      "",
+      `Institute: ${institute}`,
+      `From: ${from}`,
+      `Raised through: ${via}`,
+      `Subject: ${subject}`,
+      "",
+      bodyToText(body),
+      ...supportPicturesLine(pictures),
+      "",
+      `Open the ticket: ${url}`,
+    ].join("\n"),
+    html: supportShell(`
+        <p style="margin:0 0 4px;font-size:16px;font-weight:bold">${escapeHtml(heading)}</p>
+        <p style="margin:0 0 12px;color:#475569">
+          <strong>Institute:</strong> ${escapeHtml(institute)}<br>
+          <strong>From:</strong> ${escapeHtml(from)}<br>
+          <strong>Raised through:</strong> ${escapeHtml(via)}<br>
+          <strong>Subject:</strong> ${escapeHtml(subject)}
+        </p>
+        ${supportMessageBlock(body, pictures)}
+        ${supportButton(url, "Open the ticket")}
+      `),
+  };
+}
+
+// To the person who raised the ticket: the support team replied.
+export function buildSupportReplyEmail({ code, subject, requester = {}, status, message_body: body, attachment_count: pictures = 0, url }) {
+  const name = requester.name || "there";
+  return {
+    subject: `[${code}] Reply from NxtWave Support: ${subject}`,
+    text: [
+      `Hello ${name},`,
+      "",
+      `The support team has replied to your ticket ${code} (${subject}).`,
+      "",
+      bodyToText(body),
+      ...supportPicturesLine(pictures),
+      "",
+      `Status: ${SUPPORT_STATUS_LABELS[status] || "Open"}`,
+      `View the ticket and reply: ${url}`,
+      "",
+      "Regards,",
+      "NxtWave Support",
+    ].join("\n"),
+    html: supportShell(`
+        <p>Hello ${escapeHtml(name)},</p>
+        <p>The support team has replied to your ticket <strong>${escapeHtml(code)}</strong> (${escapeHtml(subject)}).</p>
+        ${supportMessageBlock(body, pictures)}
+        <p style="margin:0;color:#475569"><strong>Status:</strong> ${escapeHtml(SUPPORT_STATUS_LABELS[status] || "Open")}</p>
+        ${supportButton(url, "View the ticket and reply")}
+        <p>Regards,<br>NxtWave Support</p>
+      `),
+  };
+}
+
+// To the person who raised the ticket: it has been resolved.
+export function buildSupportResolvedEmail({ code, subject, requester = {}, url }) {
+  const name = requester.name || "there";
+  return {
+    subject: `[${code}] Resolved: ${subject}`,
+    text: [
+      `Hello ${name},`,
+      "",
+      `Your ticket ${code} (${subject}) has been resolved.`,
+      "",
+      "If the problem is still there, reply on the ticket and it will be opened again.",
+      `View the ticket: ${url}`,
+      "",
+      "Regards,",
+      "NxtWave Support",
+    ].join("\n"),
+    html: supportShell(`
+        <p>Hello ${escapeHtml(name)},</p>
+        <p>Your ticket <strong>${escapeHtml(code)}</strong> (${escapeHtml(subject)}) has been
+          <strong style="color:#059669">resolved</strong>.</p>
+        <p>If the problem is still there, reply on the ticket and it will be opened again.</p>
+        ${supportButton(url, "View the ticket")}
+        <p>Regards,<br>NxtWave Support</p>
+      `),
+  };
+}
+
+function recipientList(toEmail) {
+  const recipients = String(toEmail || "").split(",").map((value) => value.trim()).filter(Boolean);
+  return recipients.length > 1 ? recipients : recipients[0];
+}
+
+export function sendSupportStaffEmail(toEmail, payload) {
+  return sendEmail(recipientList(toEmail), buildSupportStaffEmail(payload));
+}
+
+export function sendSupportReplyEmail(toEmail, payload) {
+  return sendEmail(toEmail, buildSupportReplyEmail(payload));
+}
+
+export function sendSupportResolvedEmail(toEmail, payload) {
+  return sendEmail(toEmail, buildSupportResolvedEmail(payload));
 }

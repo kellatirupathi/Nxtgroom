@@ -26,6 +26,11 @@ import { dashboardRouter } from "./src/routes/dashboardRoutes.js";
 import { instructorRouter } from "./src/routes/instructorRoutes.js";
 import { reportRouter } from "./src/routes/reportRoutes.js";
 import { formAdminRouter, publicFormRouter } from "./src/routes/formRoutes.js";
+import { publicSupportRouter, supportRouter } from "./src/routes/supportRoutes.js";
+import { requirePageAccess } from "./src/services/pageAccess.js";
+import { developerRouter } from "./src/routes/developerRoutes.js";
+import { publicApiRouter } from "./src/routes/publicApiRoutes.js";
+import { startWebhookWorker } from "./src/services/webhooks.js";
 import { startEvaluationWorker } from "./src/services/evaluationWorker.js";
 import { startNotificationWorker } from "./src/services/notificationWorker.js";
 import { startStorageCleanupWorker } from "./src/services/storageCleanupWorker.js";
@@ -47,7 +52,8 @@ export function loggedPath(path) {
     .replace(/^(\/api\/v2\/reports\/)(?!cron(?:\/|$))[^/]+/, "$1<token>")
     .replace(/^(\/api\/v2\/forms\/photos\/[^/]+\/[^/]+\/)[^/]+/, "$1<token>")
     .replace(/^(\/api\/v2\/forms\/)(?!photos\/)[^/]+/, "$1<token>")
-    .replace(/^(\/api\/v2\/auth\/reset-password\/)[^/]+/, "$1<token>");
+    .replace(/^(\/api\/v2\/auth\/reset-password\/)[^/]+/, "$1<token>")
+    .replace(/^(\/api\/v2\/public-support\/tickets\/)[^/]+/, "$1<token>");
 }
 
 export const app = express();
@@ -180,10 +186,15 @@ app.use("/api/v2/auth/login", loginLimiter);
 app.use("/api/v2/auth", requireDatabase, authRouter);
 app.use("/api/v2/reports", requireDatabase, reportRouter);
 app.use("/api/v2/forms", requireDatabase, publicFormRouter);
-app.use("/api/v2/dashboard", requireDatabase, getCurrentUser, dashboardRouter);
-app.use("/api/v2", requireDatabase, getCurrentUser, adminRouter, formAdminRouter);
-app.use("/api/v2/instructors", requireDatabase, getCurrentUser, instructorRouter);
-app.use("/api/v2/attendance", requireDatabase, getCurrentUser, attendanceRouter);
+app.use("/api/v2/public-support", requireDatabase, publicSupportRouter);
+app.use("/api/v2/support", requireDatabase, getCurrentUser, requirePageAccess, supportRouter);
+// Developers: API keys and webhooks (in the app), and the public API they open.
+app.use("/api/v2/developer", requireDatabase, getCurrentUser, requirePageAccess, developerRouter);
+app.use("/api/public/v1", requireDatabase, publicApiRouter);
+app.use("/api/v2/dashboard", requireDatabase, getCurrentUser, requirePageAccess, dashboardRouter);
+app.use("/api/v2", requireDatabase, getCurrentUser, requirePageAccess, adminRouter, formAdminRouter);
+app.use("/api/v2/instructors", requireDatabase, getCurrentUser, requirePageAccess, instructorRouter);
+app.use("/api/v2/attendance", requireDatabase, getCurrentUser, requirePageAccess, attendanceRouter);
 
 app.use((_req, res) => res.status(404).json({ detail: "Not found" }));
 app.use((error, req, res, _next) => {
@@ -329,6 +340,7 @@ export async function startServer() {
     startAttendanceReminderScheduler(db),
     startFormReminderScheduler(db),
     startFormPeopleWorker(db),
+    startWebhookWorker(db),
   ];
   server.requestTimeout = HTTP_REQUEST_TIMEOUT_MS;
   server.headersTimeout = HTTP_REQUEST_TIMEOUT_MS + 5_000;

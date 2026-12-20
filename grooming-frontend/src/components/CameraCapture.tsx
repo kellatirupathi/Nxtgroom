@@ -459,7 +459,9 @@ export default function CameraCapture({
             {!starting && <FaceBoxOverlay boxes={faceBoxes} />}
 
             <TurnedLayer turn={shownTurn} className="pointer-events-none">
-            <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 px-6">
+            {/* Inline, the shutter floats over the bottom of the picture, so the
+                hints sit above it instead of underneath it. */}
+            <div className={`pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2 px-6 ${inline && (!autoCapture || manualOffered) ? 'bottom-28' : 'bottom-4'}`}>
               {autoCapture && cooldownSeconds > 0 ? (
                 <p className="rounded-full bg-slate-900/75 px-4 py-2 text-center text-sm font-semibold text-white" role="status">
                   Ready in {cooldownSeconds}s — next person can step into frame

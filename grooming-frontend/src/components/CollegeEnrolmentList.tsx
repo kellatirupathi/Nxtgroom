@@ -348,20 +348,20 @@ export default function CollegeEnrolmentList({
 
       {photoFor && (
         <div
-          className="fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="modal-overlay z-[110] bg-slate-900/70"
           role="dialog"
           aria-modal="true"
           aria-label={`Reference photo for ${photoFor.name}`}
           onClick={() => setPhotoFor(null)}
         >
           <div
-            className="bg-white rounded-md shadow-xl max-w-lg w-full overflow-hidden"
+            className="modal-panel max-w-lg"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-4 p-4 border-b border-slate-100">
+            <div className="modal-header">
               <div className="min-w-0">
-                <p className="font-bold text-slate-800 truncate" title={photoFor.name}>{photoFor.name}</p>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="modal-title block truncate" title={photoFor.name}>{photoFor.name}</p>
+                <p className="modal-subtitle text-xs">
                   Reference photo — recognition compares check-in photos to this.
                 </p>
               </div>
@@ -369,9 +369,9 @@ export default function CollegeEnrolmentList({
                 type="button"
                 onClick={() => setPhotoFor(null)}
                 aria-label="Close"
-                className="shrink-0 w-8 h-8 rounded-full border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center"
+                className="modal-close"
               >
-                <X size={16} aria-hidden="true" />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             <div className="p-4 flex items-center justify-center min-h-[16rem] bg-slate-50">

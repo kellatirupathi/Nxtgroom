@@ -63,18 +63,18 @@ export default function MissingGenderModal({
 
   return (
     <div
-      className="fixed inset-0 z-[115] flex items-center justify-center bg-slate-950/55 p-4"
+      className="sheet modal-overlay z-[115]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="missing-gender-title"
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
-          <div>
-            <h2 id="missing-gender-title" className="text-lg font-extrabold text-slate-800">
+      <div className="sheet-panel modal-panel max-w-lg">
+        <div className="modal-header">
+          <div className="min-w-0">
+            <h2 id="missing-gender-title" className="modal-title">
               Add instructor gender
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="modal-subtitle">
               Gender is required to apply the correct appearance standards.
             </p>
           </div>
@@ -83,25 +83,25 @@ export default function MissingGenderModal({
             onClick={onClose}
             disabled={saving}
             aria-label="Close gender dialog"
-            className="ml-3 rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            className="modal-close"
           >
             <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-5">
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-end">
+        <div className="modal-body">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-end">
             <div className="min-w-0">
-              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+              <p className="field-label">
                 Selected instructor
               </p>
-              <div className="flex min-h-11 items-center gap-3 rounded-md bg-slate-50 px-3 py-2.5">
+              <div className="flex h-10 items-center gap-2.5 rounded-md bg-slate-50 px-3">
                 <UserRound size={18} className="shrink-0 text-indigo-600" aria-hidden="true" />
-                <span className="truncate text-sm font-bold text-slate-800">{instructor.name}</span>
+                <span className="truncate text-sm font-semibold text-slate-800">{instructor.name}</span>
               </div>
             </div>
             <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">
+              <span className="field-label">
                 Gender
               </span>
               <select
@@ -112,7 +112,7 @@ export default function MissingGenderModal({
                   setGender(event.target.value);
                   setError('');
                 }}
-                className="min-h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 disabled:opacity-60"
+                className="field-input"
               >
                 <option value="">Select gender</option>
                 <option value="MALE">Male</option>
@@ -121,13 +121,15 @@ export default function MissingGenderModal({
             </label>
           </div>
 
-          {error && <p role="alert" className="mt-3 text-sm font-medium text-rose-600">{error}</p>}
+          {error && <p role="alert" className="text-sm font-medium text-rose-600">{error}</p>}
+        </div>
 
+        <div className="modal-footer">
           <button
             type="button"
             onClick={() => void save()}
             disabled={saving}
-            className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn-primary"
           >
             {saving && <RefreshCw size={16} className="animate-spin" aria-hidden="true" />}
             {saving ? 'Saving…' : 'Save gender'}

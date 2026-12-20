@@ -5,6 +5,9 @@ import {
   sendDailyReportEmail,
   sendEscalationEmail,
   sendFormReminderEmail,
+  sendSupportReplyEmail,
+  sendSupportResolvedEmail,
+  sendSupportStaffEmail,
   sendGroomingAlertEmail,
   sendPasswordResetEmail,
   sendWeeklyReportEmail,
@@ -38,6 +41,9 @@ const SUPPORTED_TYPES = new Set([
   "daily_report_campus",
   "checkin_reminder",
   "form_reminder",
+  "support_staff_notice",
+  "support_reply",
+  "support_resolved",
 ]);
 
 export function canonicalReportUrl(reportUrl) {
@@ -169,6 +175,9 @@ async function deliver(db, job) {
   if (job.type === "daily_report_campus") return deliverCampusDailyReport(db, job);
   if (job.type === "checkin_reminder") return sendAttendanceReminderEmail(job.to_email, job.payload);
   if (job.type === "form_reminder") return sendFormReminderEmail(job.to_email, job.payload);
+  if (job.type === "support_staff_notice") return sendSupportStaffEmail(job.to_email, job.payload);
+  if (job.type === "support_reply") return sendSupportReplyEmail(job.to_email, job.payload);
+  if (job.type === "support_resolved") return sendSupportResolvedEmail(job.to_email, job.payload);
   if (job.type === "password_reset") return sendPasswordResetEmail(job.to_email, passwordResetPayload(job.payload));
   if (job.type === "weekly_report") return sendWeeklyReportEmail(job.to_email, deliveryPayload(job));
   if (job.type === "grooming_alert") return sendGroomingAlertEmail(job.to_email, deliveryPayload(job));

@@ -113,7 +113,7 @@ export default function ColumnHeader({
             role="dialog"
             aria-label={`Filter ${label}`}
             style={{ top: position.top, left: position.left, width: PANEL_WIDTH }}
-            className="fixed z-[151] rounded-lg border border-slate-200 bg-white p-2 text-left text-sm font-normal normal-case tracking-normal text-slate-700 shadow-xl"
+            className="fixed z-[151] rounded-lg border border-slate-200 bg-white p-2 text-left text-sm font-normal normal-case tracking-normal text-slate-700 shadow-[0_20px_40px_-12px_rgb(15_23_42_/_0.25)]"
           >
             {filter(() => setOpen(false))}
           </div>
@@ -163,7 +163,7 @@ export function OptionsFilter<V extends string>({ value, options, onChange, clos
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search…"
           aria-label="Search options"
-          className="mb-1 h-9 w-full rounded-md border border-slate-300 px-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+          className="field-input mb-1 h-9 px-2.5"
         />
       )}
       <div role="listbox" className="flex max-h-64 flex-col overflow-y-auto">
@@ -178,8 +178,8 @@ export function OptionsFilter<V extends string>({ value, options, onChange, clos
 function FilterActions({ onClear }: { onClear: () => void }) {
   return (
     <div className="flex justify-between">
-      <button type="button" onClick={onClear} className="rounded-md px-2.5 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Clear</button>
-      <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700">Done</button>
+      <button type="button" onClick={onClear} className="btn-ghost h-8 px-2.5">Clear</button>
+      <button type="submit" className="btn-primary h-8 px-3">Done</button>
     </div>
   );
 }
@@ -208,7 +208,7 @@ export function TextFilter({ value, onChange, close, placeholder = 'Contains…'
         placeholder={placeholder}
         aria-label={placeholder}
         maxLength={120}
-        className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+        className="field-input h-9 px-2.5"
       />
       <FilterActions onClear={() => { onChange(''); close(); }} />
     </form>
@@ -244,14 +244,14 @@ interface RangeFilterProps {
 // Rows whose number is between a lowest and a highest value.
 export function RangeFilter({ value, onChange, close, unit }: RangeFilterProps) {
   const field = (key: keyof NumberRange, label: string) => (
-    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-slate-500">
+    <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] font-medium text-slate-600">
       {label}{unit ? ` (${unit})` : ''}
       <input
         type="number"
         inputMode="decimal"
         value={value[key]}
         onChange={(event) => onChange({ ...value, [key]: event.target.value })}
-        className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-sm font-normal text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+        className="field-input h-9 px-2.5 font-normal"
       />
     </label>
   );

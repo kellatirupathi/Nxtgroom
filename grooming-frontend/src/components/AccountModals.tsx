@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import PasswordInput from './PasswordInput';
-import { KeyRound, User } from 'lucide-react';
+import { KeyRound, User, X } from 'lucide-react';
 import { apiJson } from '../api';
 import type { Role } from '../types';
 
@@ -32,16 +32,24 @@ function roleLabel(role: Role | null) {
 }
 
 function ModalShell({ title, icon, onClose, children, labelledBy }: ModalShellProps) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4"
+      className="sheet modal-overlay z-50"
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}
     >
-      <div className="bg-white rounded-md shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="p-5 border-b border-slate-200 flex justify-between items-center">
-          <h2 id={labelledBy} className="text-lg font-bold text-slate-800 flex items-center gap-2">
+      <div className="sheet-panel modal-panel max-w-md">
+        <div className="modal-header">
+          <h2 id={labelledBy} className="modal-title">
             {icon}
             {title}
           </h2>
@@ -49,9 +57,9 @@ function ModalShell({ title, icon, onClose, children, labelledBy }: ModalShellPr
             type="button"
             aria-label={`Close ${title.toLowerCase()} dialog`}
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 border border-slate-200 px-2 py-1 rounded-md"
+            className="modal-close"
           >
-            ×
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
         {children}
@@ -68,30 +76,26 @@ export function ProfileModal({ email, role, collegeId, onClose }: ProfileModalPr
       icon={<User size={18} className="text-indigo-600" aria-hidden="true" />}
       onClose={onClose}
     >
-      <div className="p-5 space-y-4">
+      <div className="modal-body">
         <div>
-          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Email</div>
+          <div className="text-sm font-medium text-slate-500">Email</div>
           <div className="text-sm font-medium text-slate-800 mt-1 break-all">{email || '--'}</div>
         </div>
         <div>
-          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Role</div>
+          <div className="text-sm font-medium text-slate-500">Role</div>
           <div className="text-sm font-medium text-slate-800 mt-1">{roleLabel(role)}</div>
         </div>
         {collegeId && (
           <div>
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">College ID</div>
+            <div className="text-sm font-medium text-slate-500">College ID</div>
             <div className="text-xs font-mono text-slate-600 mt-1 break-all">{collegeId}</div>
           </div>
         )}
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full px-4 py-2.5 rounded-md font-semibold text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
-          >
-            Close
-          </button>
-        </div>
+      </div>
+      <div className="modal-footer">
+        <button type="button" onClick={onClose} className="btn-secondary">
+          Close
+        </button>
       </div>
     </ModalShell>
   );
@@ -124,24 +128,24 @@ export function ChangePasswordModal({ onClose, onPasswordChanged, onForgotPasswo
     }
   };
 
-  const inputClass =
-    'w-full rounded-md border border-slate-300 p-2.5 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all';
+  const inputClass = 'field-input';
 
   return (
     <ModalShell
-      title="Change Password"
+      title="Change password"
       labelledBy="password-dialog-title"
       icon={<KeyRound size={18} className="text-indigo-600" aria-hidden="true" />}
       onClose={submitting ? () => {} : onClose}
     >
-      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="modal-body">
         {error && (
           <div role="alert" className="border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700 rounded-md">
             {error}
           </div>
         )}
         <div>
-          <label htmlFor="current-password" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+          <label htmlFor="current-password" className="field-label">
             Current password
           </label>
           <PasswordInput
@@ -154,7 +158,7 @@ export function ChangePasswordModal({ onClose, onPasswordChanged, onForgotPasswo
           />
         </div>
         <div>
-          <label htmlFor="new-password" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+          <label htmlFor="new-password" className="field-label">
             New password
           </label>
           <PasswordInput
@@ -167,10 +171,10 @@ export function ChangePasswordModal({ onClose, onPasswordChanged, onForgotPasswo
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
           />
-          <p className="text-xs text-slate-500 mt-1">Minimum 12 characters.</p>
+          <p className="field-hint">Minimum 12 characters.</p>
         </div>
         <div>
-          <label htmlFor="confirm-password" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+          <label htmlFor="confirm-password" className="field-label">
             Confirm new password
           </label>
           <PasswordInput
@@ -195,21 +199,22 @@ export function ChangePasswordModal({ onClose, onPasswordChanged, onForgotPasswo
         >
           Forgot your current password? Email yourself a reset link.
         </button>
-        <div className="pt-1 flex gap-3">
+        </div>
+        <div className="modal-footer">
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="flex-1 px-4 py-2.5 rounded-md font-semibold text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50"
+            className="btn-secondary"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="flex-1 px-4 py-2.5 rounded-md font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            className="btn-primary"
           >
-            {submitting ? 'Saving…' : 'Change Password'}
+            {submitting ? 'Saving…' : 'Change password'}
           </button>
         </div>
       </form>

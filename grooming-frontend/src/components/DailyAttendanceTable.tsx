@@ -582,7 +582,10 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
 
   return (
     <section className="w-full flex flex-col h-full" aria-labelledby="daily-records-title" aria-busy={loading}>
-      <h2 id="daily-records-title" className="sr-only">Daily attendance records</h2>
+      <h2 id="daily-records-title" className="mb-3 text-[22px] font-extrabold text-slate-900 lg:sr-only">
+        <span className="lg:hidden">Records</span>
+        <span className="hidden lg:inline">Daily attendance records</span>
+      </h2>
       <div className="mb-4 flex items-center justify-between gap-2 md:mb-5">
         {/* Left: search and Filters. The filters open as a dropdown under this row. */}
         <div className="relative flex min-w-0 flex-1 items-center gap-2">
@@ -592,7 +595,7 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
               type="search"
               aria-label="Search attendance records"
               maxLength={120}
-              placeholder="Search name, institute, remarks…"
+              placeholder="Search records"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="h-11 w-full rounded-lg border border-slate-300 bg-white py-0 pl-9 pr-3 text-base font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 sm:h-9 sm:rounded-md sm:pl-8 sm:text-sm"

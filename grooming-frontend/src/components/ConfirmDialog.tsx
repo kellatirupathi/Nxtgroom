@@ -42,14 +42,14 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
+      className="sheet modal-overlay z-[60]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-message"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-md border border-slate-200 bg-white shadow-xl">
-        <div className="flex gap-4 p-5">
+      <div className="sheet-panel modal-panel max-w-md">
+        <div className="flex gap-3.5 px-5 py-4">
           <span
             aria-hidden="true"
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
@@ -59,7 +59,7 @@ export default function ConfirmDialog({
             <AlertTriangle size={20} />
           </span>
           <div className="min-w-0">
-            <h2 id="confirm-dialog-title" className="text-base font-bold text-slate-800">
+            <h2 id="confirm-dialog-title" className="modal-title">
               {title}
             </h2>
             <p id="confirm-dialog-message" className="mt-1 text-sm text-slate-600">
@@ -69,13 +69,13 @@ export default function ConfirmDialog({
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4">
+        <div className="modal-footer">
           <button
             ref={cancelRef}
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded-md bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 border border-slate-300 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:opacity-50"
+            className="btn-secondary"
           >
             {cancelLabel}
           </button>
@@ -83,11 +83,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className={`rounded-md px-4 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 ${
-              destructive
-                ? 'bg-rose-600 hover:bg-rose-700 focus:ring-rose-500'
-                : 'bg-indigo-600 hover:bg-indigo-700 focus:ring-indigo-500'
-            }`}
+            className={destructive ? 'btn-danger' : 'btn-primary'}
           >
             {busy ? 'Working…' : confirmLabel}
           </button>

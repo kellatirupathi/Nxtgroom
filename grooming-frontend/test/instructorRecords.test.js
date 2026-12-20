@@ -67,8 +67,8 @@ test('Records sits in each instructor\'s action menu, above Edit and Delete, and
 
 test('the instructor form is wider and has an optional User ID, generated when left blank and fixed once set', () => {
   const page = read('components/InstructorManagement.tsx');
-  assert.ok(page.includes('w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]'));
-  assert.ok(!page.includes('w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]'));
+  assert.ok(page.includes('className="sheet-panel modal-panel max-w-3xl"'));
+  assert.ok(!page.includes('className="sheet-panel modal-panel max-w-lg"'));
   assert.ok(page.includes('User ID (Optional)'));
   assert.ok(page.includes("placeholder={isEditMode ? 'Not set' : 'Generated if left blank'}"));
   assert.ok(page.includes('readOnly={userIdLocked}'));

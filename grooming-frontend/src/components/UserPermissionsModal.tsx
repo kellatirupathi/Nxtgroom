@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw, ShieldCheck } from 'lucide-react';
+import { RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { apiFetch, apiJson } from '../api';
 import { Toggle } from './SettingsPage';
 import { useToast } from './useToast';
@@ -43,6 +43,26 @@ export default function UserPermissionsModal({ userId, email, onClose }: UserPer
     return () => { disposed = true; };
   }, [path, toast, onClose]);
 
+  const savePage = async (key: string, label: string, allowed: boolean) => {
+    setSaving(true);
+    try {
+      const saved = await apiJson<UserPermissions>(path, {
+        method: 'PUT',
+        body: { pages: { [key]: allowed } },
+      });
+      setPermissions((current) => ({ ...(current || {}), ...saved }));
+      toast.success('Permissions updated', {
+        detail: `${email} ${allowed ? 'can now open' : 'can no longer open'} ${label}.`,
+      });
+    } catch (error) {
+      toast.error('Could not update permissions', {
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async (value: boolean | null) => {
     setSaving(true);
     try {
@@ -66,17 +86,20 @@ export default function UserPermissionsModal({ userId, email, onClose }: UserPer
   };
 
   const locked = permissions?.source === 'ROLE';
+  const pages = (permissions?.pages || []).filter((page) => !page.opt_in);
+  const developerPages = (permissions?.pages || []).filter((page) => page.opt_in);
+  const pagesOn = pages.filter((page) => page.allowed).length;
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4"
+      className="sheet modal-overlay z-[100]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="permissions-title"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-md bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 p-5">
-          <h2 id="permissions-title" className="flex items-center gap-2 text-lg font-bold text-slate-800">
+      <div className="sheet-panel modal-panel max-w-md">
+        <div className="modal-header">
+          <h2 id="permissions-title" className="modal-title">
             <ShieldCheck size={18} className="text-indigo-600" aria-hidden="true" />
             Permissions
           </h2>
@@ -84,14 +107,14 @@ export default function UserPermissionsModal({ userId, email, onClose }: UserPer
             type="button"
             aria-label="Close permissions dialog"
             onClick={onClose}
-            className="rounded-md border border-slate-200 px-2 py-1 text-slate-400 hover:text-slate-600"
+            className="modal-close"
           >
-            ×
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-5">
-          <p className="mb-4 break-all text-sm font-semibold text-slate-700">{email}</p>
+        <div className="modal-body">
+          <p className="break-all text-sm font-semibold text-slate-700">{email}</p>
 
           {loading ? (
             <p className="flex items-center gap-2 py-6 text-sm text-slate-500" role="status">
@@ -100,7 +123,67 @@ export default function UserPermissionsModal({ userId, email, onClose }: UserPer
             </p>
           ) : permissions ? (
             <>
-              <div className="flex items-start justify-between gap-5 rounded-md border border-slate-200 p-4">
+              {pages.length > 0 && (
+                <section aria-labelledby="pages-title" className="mb-5">
+                  <h3 id="pages-title" className="text-sm font-bold text-slate-800">Pages</h3>
+                  <p className="mt-0.5 text-sm text-slate-500">
+                    {permissions.pages_editable
+                      ? 'Turn off a page to hide it from this account. Its menu item disappears and the page cannot be opened.'
+                      : 'Only the super admin can change which pages this account can open.'}
+                  </p>
+                  <ul className="mt-2 divide-y divide-slate-100 rounded-md border border-slate-200">
+                    {pages.map((page) => {
+                      const lastOn = page.allowed && pagesOn <= 1;
+                      return (
+                        <li key={page.key} className="flex items-center justify-between gap-4 px-4 py-2.5">
+                          <label htmlFor={`page-${page.key}`} className="text-sm font-semibold text-slate-800">
+                            {page.label}
+                            {lastOn && permissions.pages_editable && (
+                              <span className="block text-xs font-normal text-slate-500">At least one page stays on</span>
+                            )}
+                          </label>
+                          <Toggle
+                            id={`page-${page.key}`}
+                            checked={page.allowed}
+                            disabled={saving || !permissions.pages_editable || lastOn}
+                            onChange={(value) => void savePage(page.key, page.label, value)}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+
+              {developerPages.length > 0 && (
+                <section aria-labelledby="developer-pages-title" className="mb-5">
+                  <h3 id="developer-pages-title" className="text-sm font-bold text-slate-800">Developer access</h3>
+                  <p className="mt-0.5 text-sm text-slate-500">
+                    Off until you turn it on. With API keys this account can let other systems read and change data through the API;
+                    with Webhooks it can send events to other systems.
+                    {permissions.role === 'BOA' ? ' A BOA only ever reaches their own institute.' : ''}
+                    {' '}Turning it off stops their keys or webhooks at once.
+                  </p>
+                  <ul className="mt-2 divide-y divide-slate-100 rounded-md border border-slate-200">
+                    {developerPages.map((page) => (
+                      <li key={page.key} className="flex items-center justify-between gap-4 px-4 py-2.5">
+                        <label htmlFor={`page-${page.key}`} className="text-sm font-semibold text-slate-800">{page.label}</label>
+                        <Toggle
+                          id={`page-${page.key}`}
+                          checked={page.allowed}
+                          disabled={saving || !permissions.pages_editable}
+                          onChange={(value) => void savePage(page.key, page.label, value)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {permissions.role === 'BOA' && (
+              <>
+              <h3 className="mb-2 text-sm font-bold text-slate-800">Records</h3>
+              <div className="flex items-start justify-between gap-4 rounded-md border border-slate-200 px-4 py-3">
                 <div className="min-w-0">
                   <label htmlFor="can-delete-records" className="block text-sm font-semibold text-slate-800">
                     Delete attendance records
@@ -130,14 +213,14 @@ export default function UserPermissionsModal({ userId, email, onClose }: UserPer
                   {` (currently ${permissions.workspace_default ? 'allowed' : 'not allowed'})`}
                 </button>
               )}
+              </>
+              )}
             </>
           ) : null}
+        </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="mt-5 w-full rounded-md bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200"
-          >
+        <div className="modal-footer">
+          <button type="button" onClick={onClose} className="btn-secondary">
             Close
           </button>
         </div>

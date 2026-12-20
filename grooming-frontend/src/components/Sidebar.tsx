@@ -12,6 +12,9 @@ import {
   KeyRound,
   LogOut,
   ChevronUp,
+  Headset,
+  LifeBuoy,
+  Webhook,
 } from 'lucide-react';
 import { isElevatedRole, type Role } from '../types';
 
@@ -19,6 +22,8 @@ interface SidebarProps {
   activeTab: string;
   navigate: (tab: string) => void;
   role: Role | null;
+  // Pages the super admin switched off for this account are left out.
+  canOpen?: (tab: string) => boolean;
   email: string | null;
   onLogout: () => void;
   onOpenProfile: () => void;
@@ -47,6 +52,7 @@ export default function Sidebar({
   activeTab,
   navigate,
   role,
+  canOpen = () => true,
   email,
   onLogout,
   onOpenProfile,
@@ -93,59 +99,106 @@ export default function Sidebar({
       </div>
 
       <nav className="flex-1 px-3 space-y-1 overflow-y-auto" aria-label="Main navigation">
-        {isElevatedRole(role) && (
+        {isElevatedRole(role) && canOpen('dashboard') && (
           <button type="button" onClick={() => navigate('dashboard')} className={navClass(activeTab === 'dashboard')}>
             <LayoutDashboard size={20} aria-hidden="true" />
             Dashboard
           </button>
         )}
 
-        <button type="button" onClick={() => navigate('overview')} className={navClass(activeTab === 'overview')}>
-          <LayoutGrid size={20} aria-hidden="true" />
-          Attendance
-        </button>
+        {canOpen('overview') && (
+          <button type="button" onClick={() => navigate('overview')} className={navClass(activeTab === 'overview')}>
+            <LayoutGrid size={20} aria-hidden="true" />
+            Attendance
+          </button>
+        )}
 
-        <button type="button" onClick={() => navigate('daily-records')} className={navClass(activeTab === 'daily-records')}>
-          <History size={20} aria-hidden="true" />
-          Daily Records
-        </button>
+        {canOpen('daily-records') && (
+          <button type="button" onClick={() => navigate('daily-records')} className={navClass(activeTab === 'daily-records')}>
+            <History size={20} aria-hidden="true" />
+            Daily Records
+          </button>
+        )}
+
+        {role === 'BOA' && canOpen('help-desk') && (
+          <button type="button" onClick={() => navigate('help-desk')} className={navClass(activeTab === 'help-desk')}>
+            <LifeBuoy size={20} aria-hidden="true" />
+            Help Desk
+          </button>
+        )}
 
 
         {isElevatedRole(role) && (
           <>
-            <button
-              type="button"
-              onClick={() => navigate('institutes')}
-              className={navClass(activeTab === 'institutes')}
-            >
-              <ChartColumnBig size={20} aria-hidden="true" />
-              Institutes
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('instructor-management')}
-              className={navClass(activeTab === 'instructor-management')}
-            >
-              <UserCog size={20} aria-hidden="true" />
-              Instructors
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('boa-management')}
-              className={navClass(activeTab === 'boa-management')}
-            >
-              <Users size={20} aria-hidden="true" />
-              Users
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('form-responses')}
-              className={navClass(activeTab === 'form-responses')}
-            >
-              <ClipboardList size={20} aria-hidden="true" />
-              Form Responses
-            </button>
+            {canOpen('institutes') && (
+              <button
+                type="button"
+                onClick={() => navigate('institutes')}
+                className={navClass(activeTab === 'institutes')}
+              >
+                <ChartColumnBig size={20} aria-hidden="true" />
+                Institutes
+              </button>
+            )}
+            {canOpen('instructor-management') && (
+              <button
+                type="button"
+                onClick={() => navigate('instructor-management')}
+                className={navClass(activeTab === 'instructor-management')}
+              >
+                <UserCog size={20} aria-hidden="true" />
+                Instructors
+              </button>
+            )}
+            {canOpen('boa-management') && (
+              <button
+                type="button"
+                onClick={() => navigate('boa-management')}
+                className={navClass(activeTab === 'boa-management')}
+              >
+                <Users size={20} aria-hidden="true" />
+                Users
+              </button>
+            )}
+            {canOpen('form-responses') && (
+              <button
+                type="button"
+                onClick={() => navigate('form-responses')}
+                className={navClass(activeTab === 'form-responses')}
+              >
+                <ClipboardList size={20} aria-hidden="true" />
+                Form Responses
+              </button>
+            )}
+            {canOpen('support') && (
+              <button
+                type="button"
+                onClick={() => navigate('support')}
+                className={navClass(activeTab === 'support')}
+              >
+                <Headset size={20} aria-hidden="true" />
+                Support
+              </button>
+            )}
           </>
+        )}
+
+        {(canOpen('api-keys') || canOpen('webhooks')) && (
+          <div className="pt-3">
+            <p className="px-3.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Developers</p>
+            {canOpen('api-keys') && (
+              <button type="button" onClick={() => navigate('api-keys')} className={navClass(activeTab === 'api-keys')}>
+                <KeyRound size={20} aria-hidden="true" />
+                API keys
+              </button>
+            )}
+            {canOpen('webhooks') && (
+              <button type="button" onClick={() => navigate('webhooks')} className={navClass(activeTab === 'webhooks')}>
+                <Webhook size={20} aria-hidden="true" />
+                Webhooks
+              </button>
+            )}
+          </div>
         )}
       </nav>
 
@@ -157,7 +210,7 @@ export default function Sidebar({
             className="absolute bottom-2 left-full ml-2 w-56 bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden z-50"
           >
             {/* Settings lives here for administrators, not in the main list. */}
-            {isElevatedRole(role) && (
+            {isElevatedRole(role) && canOpen('settings') && (
               <button
                 type="button"
                 role="menuitem"

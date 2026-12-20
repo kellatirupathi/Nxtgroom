@@ -123,6 +123,33 @@ export const COLLECTIONS = Object.freeze({
       { name: "one_form_response_per_day", fields: ["college_id", "form_date"], requireStrings: true },
     ],
   },
+  // Help desk tickets, with their whole conversation (see services/supportTickets.js).
+  support_tickets: {
+    indexes: [
+      { name: "by_college", pk: "college_id", sk: "created_at" },
+      { name: "by_created", pk: null, sk: "created_at" },
+      { name: "by_token", pk: "token" },
+    ],
+    unique: [{ name: "support_ticket_token_unique", fields: ["token"], requireStrings: true }],
+  },
+  // Developer API keys (see services/developerAccess.js). Only a hash of each key is kept.
+  api_keys: {
+    indexes: [
+      { name: "by_hash", pk: "key_hash" },
+      { name: "by_owner", pk: "owner_email", sk: "created_at" },
+    ],
+    unique: [{ name: "api_key_hash_unique", fields: ["key_hash"], requireStrings: true }],
+  },
+  webhooks: {
+    indexes: [{ name: "by_owner", pk: "owner_email", sk: "created_at" }],
+    unique: [],
+  },
+  // One delivery of one event to one webhook, kept 14 days (see services/webhooks.js).
+  webhook_jobs: {
+    indexes: [...JOB_INDEXES, { name: "by_webhook", pk: "webhook_id", sk: "created_at" }],
+    unique: [],
+    ttlField: "expires_at",
+  },
 });
 
 export const COLLECTION_NAMES = Object.freeze(Object.keys(COLLECTIONS));

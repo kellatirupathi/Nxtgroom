@@ -77,6 +77,166 @@ body {
   }
 }
 
+/* Pop-ups on phones open as Material 3 bottom sheets: pinned to the bottom,
+   full width, rounded top corners, a drag handle, and a short slide up. Put
+   `sheet` on the dark overlay and `sheet-panel` on the white panel. Tablets
+   and desktops keep the centred dialog. */
+@media (max-width: 639.98px) {
+  .sheet {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .sheet-panel {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    border-radius: 28px 28px 0 0;
+    border-bottom: var(--inset-bottom) solid #fff;
+    animation: sheet-up 0.24s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .sheet-panel::before {
+    content: '';
+    display: block;
+    flex-shrink: 0;
+    align-self: center;
+    width: 32px;
+    height: 4px;
+    margin: 10px auto 0;
+    border-radius: 9999px;
+    background-color: #cbd5e1;
+  }
+}
+
+/* Form labels inside pop-ups read in sentence case on phones and tablets, as
+   in Android's own forms. Desktop keeps the small upper-case labels. */
+@media (max-width: 1023.98px) {
+  .sheet-panel label.uppercase {
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 0.375rem;
+  }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel { animation: none; }
+}
+
+/* ---- Shared pop-up, form and filter style --------------------------------
+   One look for every pop-up and filter panel. These sit in the components
+   layer, so a utility class on the same element (a width, a z-index, h-auto)
+   still wins.
+
+   Pop-ups
+     .modal-overlay   the dimmed backdrop; add `sheet` for the phone bottom sheet
+                      and a z-[..] utility for its stacking order
+     .modal-panel     the white card; add `sheet-panel` and a max-w-* utility
+     .modal-header    title row: title on the left, close button on the right
+     .modal-title     the pop-up's heading (h2)
+     .modal-subtitle  one short line under the title
+     .modal-close     the round X button in the header
+     .modal-body      the content, scrolls when the pop-up is taller than the screen
+     .modal-footer    grey action strip at the bottom, buttons on the right
+
+   Forms (pop-ups, filter panels and pages)
+     .field-label     a field's label
+     .field-input     text inputs, selects and textareas (add h-auto on a textarea)
+     .field-hint      small help text under a field
+     .field-error     the red message under a field
+
+   Buttons
+     .btn-primary     the main action (blue)
+     .btn-secondary   Cancel and other quiet actions (white, bordered)
+     .btn-danger      a destructive main action (red)
+     .btn-ghost       a text-only action, such as Clear all
+
+   Filter panels (dropdowns and drawers)
+     .filter-panel    the card
+     .filter-header   title row with the close button
+     .filter-title    "Filters" and its count
+     .filter-body     the fields, tightly spaced
+     .filter-footer   sticky Clear / Apply strip
+     .filter-label    a field's label inside a filter panel
+   ------------------------------------------------------------------------- */
+@layer components {
+  .modal-overlay {
+    @apply fixed inset-0 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px];
+  }
+  .modal-panel {
+    @apply flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_24px_48px_-12px_rgb(15_23_42_/_0.28)];
+  }
+  .modal-header {
+    @apply flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 py-3 pl-5 pr-3;
+  }
+  .modal-title {
+    @apply flex min-w-0 items-center gap-2 text-base font-semibold text-slate-900;
+  }
+  .modal-subtitle {
+    @apply mt-0.5 text-sm text-slate-500;
+  }
+  .modal-close {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50 sm:h-9 sm:w-9;
+  }
+  .modal-body {
+    @apply min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4;
+  }
+  .modal-footer {
+    @apply flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+  .field-input {
+    @apply h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500;
+  }
+  .field-hint {
+    @apply mt-1 text-xs text-slate-500;
+  }
+  .field-error {
+    @apply mt-1 text-xs font-medium text-rose-600;
+  }
+
+  .btn-primary {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-rose-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .filter-panel {
+    @apply flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_20px_40px_-12px_rgb(15_23_42_/_0.25)];
+  }
+  .filter-header {
+    @apply flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 py-2 pl-4 pr-2;
+  }
+  .filter-title {
+    @apply flex items-center gap-2 text-sm font-semibold text-slate-900;
+  }
+  .filter-body {
+    @apply min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3;
+  }
+  .filter-footer {
+    @apply sticky bottom-0 flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5;
+  }
+  .filter-label {
+    @apply mb-1 block text-[13px] font-medium text-slate-600;
+  }
+}
+
 .glass-panel {
   background-color: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(12px);
@@ -125,4 +285,35 @@ body {
   .native a:active {
     transform: none;
   }
+}
+
+/* Help desk messages: the editor and the message view share these, since the
+   base styles remove list bullets and paragraph spacing. */
+.rich-text p {
+  margin: 0 0 0.5rem;
+}
+.rich-text p:last-child {
+  margin-bottom: 0;
+}
+.rich-text ul,
+.rich-text ol {
+  margin: 0 0 0.5rem;
+  padding-left: 1.4rem;
+}
+.rich-text ul {
+  list-style: disc;
+}
+.rich-text ol {
+  list-style: decimal;
+}
+.rich-text li {
+  margin: 0.125rem 0;
+}
+.rich-text a {
+  color: #4f46e5;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.rich-text div {
+  min-height: 1.5em;
 }

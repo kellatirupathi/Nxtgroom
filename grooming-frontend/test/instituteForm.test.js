@@ -60,7 +60,7 @@ test('Form Responses is its own admin page, in the sidebar below Users and not i
   assert.equal(tabForPath('/settings/responses'), 'form-responses', 'the old address still opens it');
   const app = source('App.tsx');
   assert.match(app, /const ADMIN_TABS = new Set\(\[[^\]]*'form-responses'[^\]]*\]\)/);
-  assert.match(app, /activeTab === 'form-responses' && isElevatedRole\(session\.role\)/);
+  assert.match(app, /viewTab === 'form-responses' && isElevatedRole\(session\.role\)/);
   const sidebar = source('components/Sidebar.tsx');
   const nav = sidebar.slice(sidebar.indexOf('<nav'), sidebar.indexOf('</nav>'));
   assert.ok(nav.indexOf("navigate('form-responses')") > nav.indexOf("navigate('boa-management')"), 'listed after Users');
@@ -174,7 +174,7 @@ test('Settings is opened from the profile menu, not the sidebar list', () => {
   const nav = sidebar.slice(sidebar.indexOf('<nav'), sidebar.indexOf('</nav>'));
   assert.ok(!nav.includes("navigate('settings')"), 'the main list has no Settings entry');
   const menu = sidebar.slice(sidebar.indexOf('role="menu"'));
-  assert.match(menu, /isElevatedRole\(role\) && \(/);
+  assert.match(menu, /isElevatedRole\(role\) && canOpen\('settings'\) && \(/);
   assert.match(menu, /navigate\('settings'\)/);
 });
 

@@ -1,4 +1,4 @@
-import { ChartColumnBig, ChevronRight, ClipboardList, KeyRound, LogOut, Settings, ShieldAlert, User, Users } from 'lucide-react';
+import { ChartColumnBig, ChevronRight, ClipboardList, Headset, KeyRound, LifeBuoy, LogOut, Settings, ShieldAlert, User, Users, Webhook } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { isElevatedRole, type Role } from '../types';
 
@@ -6,6 +6,8 @@ interface MorePageProps {
   role: Role | null;
   email: string | null;
   navigate: (tab: string) => void;
+  // Pages the super admin switched off for this account are left out.
+  canOpen?: (tab: string) => boolean;
   onOpenProfile: () => void;
   onOpenChangePassword: () => void;
   onLogout: () => void;
@@ -60,18 +62,24 @@ function MenuGroup({ title, rows }: { title: string; rows: MenuRow[] }) {
   );
 }
 
-export default function MorePage({ role, email, navigate, onOpenProfile, onOpenChangePassword, onLogout }: MorePageProps) {
+export default function MorePage({ role, email, navigate, canOpen = () => true, onOpenProfile, onOpenChangePassword, onLogout }: MorePageProps) {
   const displayEmail = email || 'Account';
   const initial = (displayEmail[0] || 'A').toUpperCase();
   const elevated = isElevatedRole(role);
 
-  const manage: MenuRow[] = [
+  const manage: MenuRow[] = ([
     { key: 'escalations', label: 'Escalations', icon: ShieldAlert, tone: 'bg-rose-50 text-rose-700', onSelect: () => navigate('escalations') },
     { key: 'institutes', label: 'Institutes', icon: ChartColumnBig, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('institutes') },
-    { key: 'users', label: 'Users', icon: Users, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('boa-management') },
+    { key: 'boa-management', label: 'Users', icon: Users, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('boa-management') },
     { key: 'form-responses', label: 'Form Responses', icon: ClipboardList, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('form-responses') },
+    { key: 'support', label: 'Support', icon: Headset, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('support') },
     { key: 'settings', label: 'Settings', icon: Settings, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('settings') },
-  ];
+  ] satisfies MenuRow[]).filter((row) => canOpen(row.key));
+
+  const developers: MenuRow[] = ([
+    { key: 'api-keys', label: 'API keys', icon: KeyRound, tone: 'bg-slate-100 text-slate-700', onSelect: () => navigate('api-keys') },
+    { key: 'webhooks', label: 'Webhooks', icon: Webhook, tone: 'bg-slate-100 text-slate-700', onSelect: () => navigate('webhooks') },
+  ] satisfies MenuRow[]).filter((row) => canOpen(row.key));
 
   const account: MenuRow[] = [
     { key: 'password', label: 'Change password', icon: KeyRound, tone: 'bg-slate-100 text-slate-600', onSelect: onOpenChangePassword },
@@ -101,7 +109,14 @@ export default function MorePage({ role, email, navigate, onOpenProfile, onOpenC
         <User size={18} className="text-slate-400" aria-hidden="true" />
       </button>
 
-      {elevated && <MenuGroup title="Manage" rows={manage} />}
+      {elevated && manage.length > 0 && <MenuGroup title="Manage" rows={manage} />}
+      {role === 'BOA' && canOpen('help-desk') && (
+        <MenuGroup
+          title="Help"
+          rows={[{ key: 'help-desk', label: 'Help Desk', icon: LifeBuoy, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('help-desk') }]}
+        />
+      )}
+      {developers.length > 0 && <MenuGroup title="Developers" rows={developers} />}
 
       <section aria-label="Account">
         <h2 className="mx-1 mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Account</h2>

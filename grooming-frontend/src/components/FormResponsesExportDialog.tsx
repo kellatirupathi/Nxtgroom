@@ -26,8 +26,7 @@ const PRESETS: ReadonlyArray<{ value: ExportPreset; label: string }> = [
 ];
 
 const SHEET_TAB = 'Form Responses';
-const INPUT =
-  'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition-colors hover:border-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
+const INPUT = 'field-input';
 
 function rangeFor(preset: ExportPreset, today: string, custom: DateRange): DateRange {
   if (preset === 'this_month') return thisMonthRange(today);
@@ -43,8 +42,8 @@ function defaultName(range: DateRange): string {
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold text-slate-700">{title}</p>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <p className="text-sm font-medium text-slate-700">{title}</p>
         {aside}
       </div>
       {children}
@@ -177,37 +176,37 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
+      className="sheet modal-overlay z-[70]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="form-export-title"
       onClick={() => { if (!busy) onClose(); }}
     >
-      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-xl bg-white shadow-xl sm:rounded-xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <h2 id="form-export-title" className="flex items-center gap-2 text-base font-bold text-slate-800">
+      <div className="sheet-panel modal-panel max-w-lg" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header">
+          <h2 id="form-export-title" className="modal-title">
             <Download size={18} className="text-indigo-600" aria-hidden="true" />
             Export form responses
           </h2>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50">
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="modal-close">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {done ? (
-          <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+          <div className="flex flex-col items-center gap-2.5 px-6 py-8 text-center">
             <CheckCircle2 size={40} className="text-emerald-600" aria-hidden="true" />
             <p className="text-base font-semibold text-slate-800">Google Sheet ready</p>
             <p className="text-sm text-slate-500">
               "{done.title}" with {done.count} {done.count === 1 ? 'response' : 'responses'} is in your Google Drive.
             </p>
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={onClose} className="h-10 rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>
+              <button type="button" onClick={onClose} className="btn-secondary">Close</button>
               <a
                 href={done.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="btn-primary"
               >
                 Open Google Sheet
                 <ExternalLink size={15} aria-hidden="true" />
@@ -216,7 +215,7 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
           </div>
         ) : (
           <>
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+            <div className="modal-body space-y-4">
               <Section title="File name">
                 <input
                   type="text"
@@ -231,13 +230,13 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
               <div>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
-                    <span className="mb-2 block text-[13px] font-semibold text-slate-700">Date</span>
+                    <span className="field-label">Date</span>
                     <select value={preset} onChange={(event) => setPreset(event.target.value as ExportPreset)} className={INPUT}>
                       {PRESETS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                   </label>
                   <label className="block">
-                    <span className="mb-2 block text-[13px] font-semibold text-slate-700">Type</span>
+                    <span className="field-label">Type</span>
                     <select value={type} onChange={(event) => setType(event.target.value as ExportType)} className={INPUT}>
                       <option value="sheets" disabled={sheetsClientId === null}>
                         {sheetsClientId === null ? 'Google Sheets (not set up)' : 'Google Sheets'}
@@ -247,13 +246,13 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
                   </label>
                 </div>
                 {preset === 'custom' && (
-                  <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="mt-2.5 grid grid-cols-2 gap-3">
                     <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-slate-500">From</span>
+                      <span className="filter-label">From</span>
                       <input type="date" value={custom.from} max={custom.to || today} onChange={(event) => setCustom((current) => ({ ...current, from: event.target.value }))} className={INPUT} />
                     </label>
                     <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-slate-500">To</span>
+                      <span className="filter-label">To</span>
                       <input type="date" value={custom.to} min={custom.from || undefined} max={today} onChange={(event) => setCustom((current) => ({ ...current, to: event.target.value }))} className={INPUT} />
                     </label>
                   </div>
@@ -273,7 +272,7 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
                 )}
               >
                 {/* Seven rows show; the rest scroll. */}
-                <ul className="max-h-[252px] overflow-y-auto rounded-lg border border-slate-200" aria-label="Columns to export">
+                <ul className="max-h-[252px] overflow-y-auto rounded-md border border-slate-200" aria-label="Columns to export">
                   {FORM_EXPORT_COLUMNS.map((column) => (
                     <li key={column} className="border-b border-slate-100 last:border-b-0">
                       <label className="flex h-9 cursor-pointer items-center gap-2.5 px-3 text-sm text-slate-700 hover:bg-slate-50">
@@ -290,18 +289,18 @@ export default function FormResponsesExportDialog({ open, onClose }: FormRespons
                 </ul>
               </Section>
 
-              {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</p>}
+              {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</p>}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
-              <button type="button" onClick={onClose} disabled={busy} className="h-10 rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-200/60 disabled:opacity-50">
+            <div className="modal-footer">
+              <button type="button" onClick={onClose} disabled={busy} className="btn-secondary">
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => { void runExport(); }}
                 disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+                className="btn-primary"
               >
                 {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
                 {busy ? (type === 'sheets' ? 'Making the sheet…' : 'Exporting…') : 'Export'}

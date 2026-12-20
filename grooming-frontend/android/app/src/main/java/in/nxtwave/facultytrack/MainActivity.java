@@ -7,11 +7,18 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    private SafeChromeClient chromeClient;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Registered before super.onCreate, which builds the bridge and loads the site.
         registerPlugin(FileSaverPlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Replaces Capacitor's client, whose camera permission answer could
+        // run twice and close the app on a fresh install (see SafeChromeClient).
+        chromeClient = new SafeChromeClient(getBridge());
+        getBridge().getWebView().setWebChromeClient(chromeClient);
 
         // Back goes back a page, as it does in Chrome. Without this, Android's
         // default closed the app on the first press - from anywhere, including
@@ -31,5 +38,13 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // A camera dialog Android cut short (because the location dialog was
+        // showing) is asked again once that dialog has closed.
+        if (chromeClient != null) chromeClient.retryPending();
     }
 }

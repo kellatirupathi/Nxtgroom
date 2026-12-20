@@ -62,7 +62,7 @@ test('the form starts loading before the app draws, and public pages skip admin 
   const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
   assert.ok(main.indexOf('prefetchPublicForm(formRoute.token, formRoute.date)') < main.indexOf('createRoot('), 'asked for before drawing');
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.equal((app.match(/if \(publicForm \|\| publicReport \|\| dailyReport\) return undefined;/g) || []).length, 2, 'no session check and no instructor list on public pages');
+  assert.equal((app.match(/if \(publicForm \|\| publicReport \|\| dailyReport \|\| publicSupport\) return undefined;/g) || []).length, 2, 'no session check and no instructor list on public pages');
   const page = readFileSync(new URL('../src/components/PublicFormPage.tsx', import.meta.url), 'utf8');
   assert.match(page, /takePrefetchedForm\(token, date\)/);
   assert.match(page, /readCachedForm\(token, date, localDateValue\(\)\)/);

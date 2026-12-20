@@ -51,23 +51,25 @@ export default function ForgotPasswordDialog({ open, initialEmail = '', onClose 
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4"
+      className="sheet modal-overlay z-[70]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="forgot-password-title"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-md border border-slate-200 bg-white shadow-xl">
-        <div className="border-b border-slate-100 bg-slate-50/50 px-5 py-4">
-          <h2 id="forgot-password-title" className="text-lg font-extrabold text-slate-800">
-            Forgot password
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            We will email you a link to choose a new password.
-          </p>
+      <div className="sheet-panel modal-panel max-w-md">
+        <div className="modal-header py-3.5">
+          <div className="min-w-0">
+            <h2 id="forgot-password-title" className="modal-title">
+              Forgot password
+            </h2>
+            <p className="modal-subtitle">
+              We will email you a link to choose a new password.
+            </p>
+          </div>
         </div>
 
         {sent ? (
-          <div className="space-y-4 p-5">
+          <div className="modal-body">
             <div className="flex items-start gap-3 rounded-md border border-emerald-200 bg-emerald-50 p-3">
               <MailCheck size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
               <p className="text-sm font-medium text-emerald-800">
@@ -77,20 +79,21 @@ export default function ForgotPasswordDialog({ open, initialEmail = '', onClose 
             <button
               type="button"
               onClick={onClose}
-              className="w-full rounded-md bg-[#8b5cf6] px-4 py-3 text-sm font-bold uppercase tracking-wider text-white hover:bg-[#7c3aed]"
+              className="btn-primary w-full"
             >
               Back to sign in
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <div className="modal-body">
             {error && (
               <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">
                 {error}
               </div>
             )}
             <div>
-              <label htmlFor="forgot-email" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+              <label htmlFor="forgot-email" className="field-label">
                 Email
               </label>
               <input
@@ -100,27 +103,28 @@ export default function ForgotPasswordDialog({ open, initialEmail = '', onClose 
                 type="email"
                 maxLength={254}
                 autoComplete="username"
-                className="w-full rounded-md border border-slate-200 bg-slate-50 p-3 text-sm outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20"
+                className="field-input"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@nxtwave.com"
               />
             </div>
-            <div className="flex gap-3 pt-1">
+            </div>
+            <div className="modal-footer">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="flex-1 rounded-md bg-slate-100 px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-50"
+                className="btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 rounded-md bg-[#8b5cf6] px-4 py-3 text-sm font-bold text-white hover:bg-[#7c3aed] disabled:opacity-70"
+                className="btn-primary"
               >
-                {submitting ? 'Sending…' : 'Send Link'}
+                {submitting ? 'Sending…' : 'Send link'}
               </button>
             </div>
           </form>

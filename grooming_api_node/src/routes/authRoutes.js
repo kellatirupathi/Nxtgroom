@@ -35,6 +35,7 @@ import {
   RESET_TTL_MS,
 } from "../services/passwordResetService.js";
 import { enqueueMailJob } from "../services/mailWorker.js";
+import { accessOf, allowedPages } from "../services/pageAccess.js";
 import { sealSecret } from "../services/secretBox.js";
 import { withTransaction } from "../config/db.js";
 import rateLimit from "express-rate-limit";
@@ -109,6 +110,7 @@ authRouter.get("/me", getCurrentUser, asyncRoute(async (req, res) => {
       await getIdentificationSettings(req.app.locals.db),
       req.currentUser.collegeId
     ),
+    pages: allowedPages(accessOf(req.currentUser)),
   });
 }));
 

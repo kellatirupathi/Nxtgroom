@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import multer from "multer";
+import { attendanceEvent } from "../services/webhookEvents.js";
 import { withTransaction } from "../config/db.js";
 import { runtimeConfig } from "../config/env.js";
 import { idMatch, instructorScope, isElevated, requireSuperAdmin } from "../middleware/auth.js";
@@ -193,7 +194,7 @@ function attendanceScope(currentUser) {
     : { college_id: idMatch(String(currentUser.collegeId)) };
 }
 
-async function purgeAttendance(db, attendance) {
+export async function purgeAttendance(db, attendance) {
   const marked = await db.collection("attendance").updateOne(
     { _id: attendance._id, deleting_at: { $exists: false } },
     {
@@ -226,6 +227,7 @@ async function purgeAttendance(db, attendance) {
   }
   await deleteEvaluationsForAttendance(db, attendance._id);
   await db.collection("attendance").deleteOne({ _id: attendance._id, deleting_at: { $exists: true } });
+  void attendanceEvent(db, "attendance.deleted", attendance);
 }
 
 async function compensateUploadedPhoto(db, key, reason) {
@@ -332,7 +334,7 @@ export async function commitGuardedCheckIn(
   },
   runTransaction = withTransaction
 ) {
-  return runTransaction(async (session) => {
+  const committed = await runTransaction(async (session) => {
     const instructor = await db.collection("instructors").findOne(
       activeInstructorFilter(currentUser, instructorId),
       { session }
@@ -399,6 +401,8 @@ export async function commitGuardedCheckIn(
     await db.collection("attendance").insertOne(attendance, { session });
     return { outcome: "created", attendance, evaluationPayload };
   });
+  if (committed?.outcome === "created") void attendanceEvent(db, "attendance.checked_in", committed.attendance);
+  return committed;
 }
 
 export function serializeAttendance(attendance) {
@@ -666,6 +670,7 @@ attendanceRouter.post(
       });
     }
 
+    void attendanceEvent(db, "attendance.checked_out", attendance);
     void settleUpload(attendance._id, "checkout").then(async (ok) => {
       if (!ok) return;
       try {
@@ -1034,6 +1039,7 @@ attendanceRouter.post(
         });
       }
 
+      void attendanceEvent(db, "attendance.checked_out", attendance);
       void settleUpload(uploading, attendance._id, "checkout").then(async (ok) => {
         if (!ok) return;
         try {
@@ -1500,6 +1506,7 @@ attendanceRouter.post(
       });
     }
 
+    void attendanceEvent(db, "attendance.checked_out", attendance);
     if (checkoutCoordinates) {
       void attachAddressToAttendance(db, attendance._id, checkoutCoordinates, "checkout");
     }

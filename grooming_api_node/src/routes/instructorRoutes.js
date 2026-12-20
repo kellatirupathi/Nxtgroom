@@ -30,6 +30,7 @@ import {
 import { RemoteFetchError } from "../services/remoteFetch.js";
 import { getConfigSettings } from "../services/configSettings.js";
 import { randomUUID } from "node:crypto";
+import { instructorEvent } from "../services/webhookEvents.js";
 
 export const instructorRouter = Router();
 
@@ -156,7 +157,7 @@ export async function createInstructorGuarded(
   input,
   runTransaction = withTransaction
 ) {
-  return runTransaction(async (session) => {
+  const result = await runTransaction(async (session) => {
     const college = await db.collection("colleges").findOne(
       activeFilter({ _id: idMatch(input.college_id) }),
       { session }
@@ -195,6 +196,8 @@ export async function createInstructorGuarded(
     await db.collection("instructors").insertOne(instructor, { session });
     return { outcome: "created", instructor };
   });
+  if (result?.outcome === "created") void instructorEvent(db, "instructor.created", result.instructor._id);
+  return result;
 }
 
 export async function updateInstructorGuarded(
@@ -204,7 +207,7 @@ export async function updateInstructorGuarded(
   runTransaction = withTransaction,
   { allowMoveWhileCheckedIn = false } = {}
 ) {
-  return runTransaction(async (session) => {
+  const result = await runTransaction(async (session) => {
     const existing = await db.collection("instructors").findOne(
       activeFilter({ _id: idMatch(instructorId) }),
       { session }
@@ -263,6 +266,8 @@ export async function updateInstructorGuarded(
       ? { outcome: "updated" }
       : { outcome: "not_found" };
   });
+  if (result?.outcome === "updated") void instructorEvent(db, "instructor.updated", instructorId);
+  return result;
 }
 
 export async function deleteInstructorGuarded(
@@ -270,7 +275,7 @@ export async function deleteInstructorGuarded(
   instructorId,
   runTransaction = withTransaction
 ) {
-  return runTransaction(async (session) => {
+  const result = await runTransaction(async (session) => {
     const existing = await db.collection("instructors").findOne(
       activeFilter({ _id: idMatch(instructorId) }),
       { session }
@@ -293,6 +298,8 @@ export async function deleteInstructorGuarded(
       ? { outcome: "deleted" }
       : { outcome: "not_found" };
   });
+  if (result?.outcome === "deleted") void instructorEvent(db, "instructor.deleted", instructorId);
+  return result;
 }
 
 instructorRouter.post(

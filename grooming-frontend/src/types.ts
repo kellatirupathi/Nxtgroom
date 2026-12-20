@@ -176,6 +176,8 @@ export interface CurrentUser {
   can_delete_checkout?: boolean;
   reanalyse_enabled?: boolean;
   face_identification?: boolean;
+  // The pages this account may open (the super admin can switch pages off).
+  pages?: string[];
 }
 
 export interface UserPermissions {
@@ -185,6 +187,16 @@ export interface UserPermissions {
   can_delete_records: boolean;
   source: 'ROLE' | 'USER' | 'WORKSPACE';
   workspace_default: boolean;
+  pages?: PageAccess[];
+  pages_editable?: boolean;
+}
+
+export interface PageAccess {
+  key: string;
+  label: string;
+  allowed: boolean;
+  // Developer pages: off until the super admin turns them on.
+  opt_in?: boolean;
 }
 
 export interface AccessSettings {

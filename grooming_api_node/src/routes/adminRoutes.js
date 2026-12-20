@@ -91,6 +91,8 @@ import { appUrl } from "../config/env.js";
 import { aiSettingsView, saveAiSettings, validateAiSettings } from "../services/aiModels.js";
 import { isValidDateKey, localDateKey } from "../services/instructorReports.js";
 import { rateLimit } from "express-rate-limit";
+import { describePageAccess, readPageChanges } from "../services/pageAccess.js";
+import { instituteEvent } from "../services/webhookEvents.js";
 
 const COLLEGE_ASSIGNMENT_GUARD = "_private_assignment_guard_version";
 
@@ -373,7 +375,7 @@ export async function updateCollegeGuarded(
   input,
   runTransaction = withTransaction
 ) {
-  return runTransaction(async (session) => {
+  const result = await runTransaction(async (session) => {
     const college = await db.collection("colleges").findOne(
       activeFilter({ _id: idMatch(collegeId) }),
       { session }
@@ -392,6 +394,8 @@ export async function updateCollegeGuarded(
     );
     return result.matchedCount ? { outcome: "updated" } : { outcome: "not_found" };
   });
+  if (result?.outcome === "updated") void instituteEvent(db, "institute.updated", collegeId);
+  return result;
 }
 
 export async function deleteCollegeGuarded(
@@ -399,7 +403,7 @@ export async function deleteCollegeGuarded(
   collegeId,
   runTransaction = withTransaction
 ) {
-  return runTransaction(async (session) => {
+  const result = await runTransaction(async (session) => {
     const college = await db.collection("colleges").findOne(
       activeFilter({ _id: idMatch(collegeId) }),
       { session }
@@ -427,6 +431,8 @@ export async function deleteCollegeGuarded(
     );
     return result.matchedCount ? { outcome: "deleted" } : { outcome: "not_found" };
   });
+  if (result?.outcome === "deleted") void instituteEvent(db, "institute.deleted", collegeId);
+  return result;
 }
 
 function duplicateErrorResponse(error, res, detail) {
@@ -556,6 +562,7 @@ adminRouter.post(
       throw error;
     }
     clearDashboardCache();
+    void instituteEvent(req.app.locals.db, "institute.created", college._id);
     return res.status(201).json({ message: "College created successfully", id: college._id });
   })
 );
@@ -1159,6 +1166,19 @@ async function findPermissionsUser(db, id) {
     || await users.findOne({ reference_id: idMatch(id), role: ROLES.BOA });
 }
 
+// What a user may do: delete records (BOAs) and which pages they can open.
+// Only the super admin changes pages, and never their own role's.
+function permissionsView(user, settings, viewer) {
+  return {
+    user_id: String(user._id),
+    email: user.email,
+    role: user.role,
+    ...describeDeletePermission(user, settings),
+    pages: describePageAccess(user),
+    pages_editable: viewer?.role === ROLES.SUPER_ADMIN && user.role !== ROLES.SUPER_ADMIN,
+  };
+}
+
 adminRouter.get(
   "/users/:userId/permissions",
   requireSuperAdmin,
@@ -1166,13 +1186,11 @@ adminRouter.get(
     const db = req.app.locals.db;
     const user = await findPermissionsUser(db, req.params.userId);
     if (!user) return res.status(404).json({ detail: "User not found" });
+    if (user.role !== ROLES.BOA && req.currentUser?.role !== ROLES.SUPER_ADMIN) {
+      return res.status(403).json({ detail: "Only the super admin can see an administrator's permissions" });
+    }
     const settings = await getAccessSettings(db);
-    return res.json({
-      user_id: String(user._id),
-      email: user.email,
-      role: user.role,
-      ...describeDeletePermission(user, settings),
-    });
+    return res.json(permissionsView(user, settings, req.currentUser));
   })
 );
 
@@ -1180,30 +1198,70 @@ adminRouter.put(
   "/users/:userId/permissions",
   requireSuperAdmin,
   asyncRoute(async (req, res) => {
-    const value = req.body?.can_delete_records;
-    if (value !== null && typeof value !== "boolean") {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const changesDelete = Object.prototype.hasOwnProperty.call(body, "can_delete_records");
+    const changesPages = Object.prototype.hasOwnProperty.call(body, "pages");
+    if (!changesDelete && !changesPages) {
+      return res.status(422).json({ detail: "Send can_delete_records or pages to change" });
+    }
+    const value = body.can_delete_records;
+    if (changesDelete && value !== null && typeof value !== "boolean") {
       return res.status(422).json({
         detail: "can_delete_records must be true, false, or null to follow the workspace default",
       });
+    }
+    if (changesPages && req.currentUser?.role !== ROLES.SUPER_ADMIN) {
+      return res.status(403).json({ detail: "Only the super admin can change which pages a user can open" });
     }
 
     const db = req.app.locals.db;
     const user = await findPermissionsUser(db, req.params.userId);
     if (!user) return res.status(404).json({ detail: "User not found" });
-    if (user.role !== ROLES.BOA) {
+    if (changesDelete && user.role !== ROLES.BOA) {
       return res.status(422).json({
         detail: "Only BOA accounts have deletion configured; admins always have it",
       });
     }
+    if (user.role !== ROLES.BOA && req.currentUser?.role !== ROLES.SUPER_ADMIN) {
+      return res.status(403).json({ detail: "Only the super admin can change an administrator's permissions" });
+    }
+    if (changesPages && user.role === ROLES.SUPER_ADMIN) {
+      return res.status(422).json({ detail: "The super admin can always open every page" });
+    }
 
+    let hidden;
+    let granted;
+    if (changesPages) {
+      const read = readPageChanges(user, body.pages);
+      if (read.error) return res.status(422).json({ detail: read.error });
+      ({ hidden, granted } = read);
+    }
+
+    const set = { updated_at: new Date() };
+    const unset = {};
+    if (changesDelete) {
+      if (value === null) unset.can_delete_records = "";
+      else set.can_delete_records = value;
+    }
+    if (changesPages) {
+      if (hidden.length) set.hidden_pages = hidden;
+      else unset.hidden_pages = "";
+      if (granted.length) set.granted_pages = granted;
+      else unset.granted_pages = "";
+    }
     await db.collection("users").updateOne(
       { _id: user._id },
-      value === null
-        ? { $unset: { can_delete_records: "" }, $set: { updated_at: new Date() } }
-        : { $set: { can_delete_records: value, updated_at: new Date() } }
+      Object.keys(unset).length ? { $set: set, $unset: unset } : { $set: set }
     );
+
+    const updated = { ...user };
+    if (changesDelete) updated.can_delete_records = value ?? undefined;
+    if (changesPages) {
+      updated.hidden_pages = hidden;
+      updated.granted_pages = granted;
+    }
     const settings = await getAccessSettings(db);
-    return res.json(describeDeletePermission({ ...user, can_delete_records: value ?? undefined }, settings));
+    return res.json(permissionsView(updated, settings, req.currentUser));
   })
 );
 

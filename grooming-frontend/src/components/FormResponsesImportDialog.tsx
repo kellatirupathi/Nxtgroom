@@ -98,19 +98,19 @@ export default function FormResponsesImportDialog({ open, onClose, onImported }:
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="form-import-title">
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-xl bg-white shadow-xl sm:rounded-lg">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <h2 id="form-import-title" className="flex items-center gap-2 text-base font-bold text-slate-800">
+    <div className="sheet modal-overlay z-[70]" role="dialog" aria-modal="true" aria-labelledby="form-import-title">
+      <div className="sheet-panel modal-panel max-w-2xl">
+        <div className="modal-header">
+          <h2 id="form-import-title" className="modal-title">
             <FileUp size={18} className="text-indigo-600" aria-hidden="true" />
             Import form responses
           </h2>
-          <button type="button" onClick={onClose} disabled={importing} aria-label="Close" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50">
+          <button type="button" onClick={onClose} disabled={importing} aria-label="Close" className="modal-close">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm text-slate-600">
+        <div className="modal-body text-sm text-slate-600">
           <p>
             Upload a CSV file of existing responses, for example the Google Form's response sheet downloaded as CSV
             (File, Download, Comma-separated values). Imported rows are marked <b>Manual</b>.
@@ -128,7 +128,7 @@ export default function FormResponsesImportDialog({ open, onClose, onImported }:
             <button
               type="button"
               onClick={() => { void saveCsvFile('form-responses-template.csv', importTemplateCsv()); }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="btn-secondary mt-2.5 h-8 px-3 text-xs"
             >
               <Download size={14} aria-hidden="true" />
               Download template
@@ -149,7 +149,7 @@ export default function FormResponsesImportDialog({ open, onClose, onImported }:
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={importing}
-              className="flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 px-4 py-6 text-center hover:border-indigo-400 hover:bg-indigo-50/40 disabled:opacity-60"
+              className="flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 px-4 py-5 text-center hover:border-indigo-400 hover:bg-indigo-50/40 disabled:opacity-60"
             >
               <FileUp size={22} className="text-indigo-600" aria-hidden="true" />
               <span className="font-semibold text-slate-700">{fileName || 'Choose a CSV file'}</span>
@@ -229,8 +229,8 @@ export default function FormResponsesImportDialog({ open, onClose, onImported }:
           )}
         </div>
 
-        <div className="flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3">
-          <button type="button" onClick={onClose} disabled={importing} className="h-10 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+        <div className="modal-footer">
+          <button type="button" onClick={onClose} disabled={importing} className="btn-secondary">
             {result ? 'Done' : 'Cancel'}
           </button>
           {!result && (
@@ -238,7 +238,7 @@ export default function FormResponsesImportDialog({ open, onClose, onImported }:
               type="button"
               onClick={() => { void runImport(); }}
               disabled={!rows.length || Boolean(parseError) || importing}
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="btn-primary"
             >
               {importing && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
               Import {rows.length ? `${rows.length} row${rows.length === 1 ? '' : 's'}` : ''}

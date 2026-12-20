@@ -269,7 +269,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
     }
     const row = current.rows.find((item) => item.id === route.id);
     const manageable = row && (row.kind === 'boa' || isSuper);
-    const allowed = route.view === 'permissions' ? row?.kind === 'boa' : manageable;
+    const allowed = route.view === 'permissions' ? Boolean(row && (row.kind === 'boa' || (isSuper && !row.isSuperAdmin))) : manageable;
     if (!row || !allowed) {
       if (fetched || (row && !allowed)) {
         resetDialogs();
@@ -431,6 +431,11 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
     }
   };
 
+  // BOAs: delete permission (any admin) and pages (super admin). Admins: pages, set by the super admin only.
+  function canSetPermissions(row: UserRow) {
+    return row.kind === 'boa' || (isSuper && !row.isSuperAdmin);
+  }
+
   const actionsFor = (row: UserRow): RowAction[] => {
     const manageable = row.kind === 'boa' || isSuper;
     const isSelf = row.email === currentEmail;
@@ -443,7 +448,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
         disabled: !manageable,
         onSelect: () => openPassword(row),
       },
-      ...(row.kind === 'boa' ? [{
+      ...(canSetPermissions(row) ? [{
         key: 'permissions',
         label: 'Permissions',
         icon: 'permissions' as const,
@@ -460,8 +465,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
     ];
   };
 
-  const inputClass =
-    'w-full rounded-md border border-slate-300 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
+  const inputClass = 'field-input';
 
   const blank = (value: string) => (value && value !== '--' ? value : '');
   const tableRows = sortRows(
@@ -693,49 +697,50 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
       />
 
       {showForm && (
-        <div className="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="user-form-title">
-          <div className="bg-white rounded-md shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-5 border-b border-slate-200 flex justify-between items-center">
-              <h3 id="user-form-title" className="text-lg font-bold text-slate-800">{editing ? 'Edit User' : 'Add User'}</h3>
-              <button type="button" onClick={closeForm} disabled={submitting} className="text-slate-400 hover:text-slate-600 border border-slate-200 px-2 py-1 rounded-md disabled:opacity-50">×</button>
+        <div className="sheet modal-overlay z-50" role="dialog" aria-modal="true" aria-labelledby="user-form-title">
+          <div className="sheet-panel modal-panel max-w-md">
+            <div className="modal-header">
+              <h3 id="user-form-title" className="modal-title">{editing ? 'Edit User' : 'Add User'}</h3>
+              <button type="button" onClick={closeForm} disabled={submitting} aria-label="Close" className="modal-close"><X size={20} aria-hidden="true" /></button>
             </div>
-            <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body">
               {error && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>}
 
               <div>
-                <label htmlFor="user-role" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Role</label>
+                <label htmlFor="user-role" className="field-label">Role</label>
                 <select
                   id="user-role"
                   value={form.role}
                   disabled={Boolean(editing)}
                   onChange={(event) => setForm({ ...form, role: event.target.value as 'ADMIN' | 'BOA' })}
-                  className={`${inputClass} disabled:bg-slate-50 disabled:text-slate-500`}
+                  className={inputClass}
                 >
                   {isSuper && <option value="ADMIN">Admin — full access, all colleges</option>}
                   <option value="BOA">BOA — scoped to one college</option>
                 </select>
-                {editing && <p className="mt-1 text-xs text-slate-400">Role cannot be changed after creation.</p>}
+                {editing && <p className="field-hint">Role cannot be changed after creation.</p>}
               </div>
 
               <div>
-                <label htmlFor="user-name" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Full name</label>
+                <label htmlFor="user-name" className="field-label">Full name</label>
                 <input id="user-name" required minLength={2} maxLength={120} className={inputClass} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
               </div>
 
               <div>
-                <label htmlFor="user-email" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Email</label>
+                <label htmlFor="user-email" className="field-label">Email</label>
                 <input id="user-email" required type="email" maxLength={254} className={inputClass} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
-                <p className="mt-1 text-xs text-slate-400">Used for sign-in, including Google sign-in.</p>
+                <p className="field-hint">Used for sign-in, including Google sign-in.</p>
               </div>
 
               {form.role === 'BOA' && (
                 <>
                   <div>
-                    <label htmlFor="user-employee" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Employee ID</label>
+                    <label htmlFor="user-employee" className="field-label">Employee ID</label>
                     <input id="user-employee" required maxLength={50} className={inputClass} value={form.employee_id} onChange={(event) => setForm({ ...form, employee_id: event.target.value })} />
                   </div>
                   <div>
-                    <label htmlFor="user-college" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Institute</label>
+                    <label htmlFor="user-college" className="field-label">Institute</label>
                     <SearchableSelect
                       id="user-college"
                       ariaLabel="Institute"
@@ -753,20 +758,21 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
               )}
 
               <div>
-                <label htmlFor="user-password" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                <label htmlFor="user-password" className="field-label">
                   {editing ? 'New password (optional)' : 'Password (optional)'}
                 </label>
                 <PasswordInput id="user-password" minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="field-hint">
                   {editing
                     ? 'Leave blank to keep the current password.'
                     : 'Leave blank to email them a link to set their own. Minimum 12 characters.'}
                 </p>
               </div>
 
-              <div className="pt-1 flex gap-3">
-                <button type="button" onClick={closeForm} disabled={submitting} className="flex-1 px-4 py-2.5 rounded-md font-semibold text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50">Cancel</button>
-                <button type="submit" disabled={submitting} className="flex-1 px-4 py-2.5 rounded-md font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">{submitting ? 'Saving…' : editing ? 'Save Changes' : 'Create User'}</button>
+              </div>
+              <div className="modal-footer">
+                <button type="button" onClick={closeForm} disabled={submitting} className="btn-secondary">Cancel</button>
+                <button type="submit" disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : editing ? 'Save Changes' : 'Create User'}</button>
               </div>
             </form>
           </div>
@@ -774,28 +780,30 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
       )}
 
       {passwordFor && (
-        <div className="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="set-password-title">
-          <div className="bg-white rounded-md shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-5 border-b border-slate-200 flex justify-between items-center">
-              <h3 id="set-password-title" className="text-lg font-bold text-slate-800">Set new password</h3>
-              <button type="button" onClick={closeDialog} disabled={submitting} className="text-slate-400 hover:text-slate-600 border border-slate-200 px-2 py-1 rounded-md disabled:opacity-50">×</button>
+        <div className="sheet modal-overlay z-50" role="dialog" aria-modal="true" aria-labelledby="set-password-title">
+          <div className="sheet-panel modal-panel max-w-md">
+            <div className="modal-header">
+              <h3 id="set-password-title" className="modal-title">Set new password</h3>
+              <button type="button" onClick={closeDialog} disabled={submitting} aria-label="Close" className="modal-close"><X size={20} aria-hidden="true" /></button>
             </div>
-            <form onSubmit={handleSetPassword} className="p-5 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSetPassword} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-body">
               {error && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>}
               <p className="text-sm text-slate-600">Setting a new password for <strong className="font-semibold text-slate-800">{passwordFor.name}</strong>.</p>
               <div>
-                <label htmlFor="set-new-password" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">New password</label>
+                <label htmlFor="set-new-password" className="field-label">New password</label>
                 <PasswordInput id="set-new-password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-                <p className="mt-1 text-xs text-slate-400">Minimum 12 characters.</p>
+                <p className="field-hint">Minimum 12 characters.</p>
               </div>
               <div>
-                <label htmlFor="set-confirm-password" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Confirm password</label>
+                <label htmlFor="set-confirm-password" className="field-label">Confirm password</label>
                 <PasswordInput id="set-confirm-password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
               </div>
               <p className="text-xs text-slate-500">This signs that user out of all devices.</p>
-              <div className="pt-1 flex gap-3">
-                <button type="button" onClick={closeDialog} disabled={submitting} className="flex-1 px-4 py-2.5 rounded-md font-semibold text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50">Cancel</button>
-                <button type="submit" disabled={submitting} className="flex-1 px-4 py-2.5 rounded-md font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">{submitting ? 'Saving…' : 'Update Password'}</button>
+              </div>
+              <div className="modal-footer">
+                <button type="button" onClick={closeDialog} disabled={submitting} className="btn-secondary">Cancel</button>
+                <button type="submit" disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : 'Update Password'}</button>
               </div>
             </form>
           </div>

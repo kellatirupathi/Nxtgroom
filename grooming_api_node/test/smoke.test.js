@@ -106,6 +106,11 @@ test("login preserves the frontend authentication contract", async () => {
     can_delete_checkout: true,
     reanalyse_enabled: false,
     face_identification: true,
+    pages: [
+      "dashboard", "escalations", "attendance", "daily-records", "institutes",
+      "instructors", "users", "form-responses", "support", "settings",
+      "api-keys", "webhooks",
+    ],
   });
 });
 

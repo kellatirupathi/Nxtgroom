@@ -391,7 +391,7 @@ export default function FormResponsesSection() {
               type="search"
               aria-label="Search form responses"
               maxLength={120}
-              placeholder="Search institute, name, reason…"
+              placeholder="Search responses"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="h-11 w-full rounded-lg border border-slate-300 bg-white py-0 pl-9 pr-3 text-base font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 sm:h-9 sm:rounded-md sm:pl-8 sm:text-sm"
@@ -601,23 +601,23 @@ export default function FormResponsesSection() {
 
       {peopleOf && (
         <div
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
+          className="sheet modal-overlay z-[70]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="people-dialog-title"
           onClick={() => setPeopleOf(null)}
           onKeyDown={(event) => { if (event.key === 'Escape') setPeopleOf(null); }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-xl bg-white shadow-xl sm:rounded-lg" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div className="sheet-panel modal-panel max-w-xl" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-header">
               <div className="min-w-0">
-                <h2 id="people-dialog-title" className="flex items-center gap-2 text-base font-bold text-slate-800">
+                <h2 id="people-dialog-title" className="modal-title">
                   <Users size={18} className="text-indigo-600" aria-hidden="true" />
                   People in the photos
                 </h2>
-                <p className="mt-0.5 truncate text-sm text-slate-500">{peopleOf.college_name} · {displayDate(peopleOf.form_date)}</p>
+                <p className="modal-subtitle truncate">{peopleOf.college_name} · {displayDate(peopleOf.form_date)}</p>
               </div>
-              <button type="button" onClick={() => setPeopleOf(null)} aria-label="Close" autoFocus className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
+              <button type="button" onClick={() => setPeopleOf(null)} aria-label="Close" autoFocus className="modal-close">
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
