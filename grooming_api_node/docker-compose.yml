@@ -19,10 +19,10 @@ services:
       PORT: "8000"
     ports:
       - "127.0.0.1:8000:8000"
-    # Peak use is ~0.6 GB (10 photographs decoding at once). The cap leaves
-    # the OS, Docker and Nginx their share of the 2 GB instance, so a runaway
-    # process is restarted instead of freezing the whole machine.
-    mem_limit: 1400m
+    # Peak use is ~3 GB (50 photographs decoding at once, CHECKIN_CONCURRENCY_LIMIT=50).
+    # The cap leaves the OS, Docker and Nginx their share of the 4 GB instance,
+    # so a runaway process is restarted instead of freezing the whole machine.
+    mem_limit: 3200m
     # server.js forces exit 20 s after SIGTERM; give it time to finish
     # in-flight check-ins and hand queued jobs back cleanly.
     stop_grace_period: 30s

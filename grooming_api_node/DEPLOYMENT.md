@@ -13,7 +13,7 @@ Only two administrative recovery actions still run Gemini inside the request:
 attaching a missing check-out photo and re-analysing a check-out.
 
 This guide deploys the Express API as a Docker container behind Nginx on an
-AWS Lightsail instance (Mumbai, $12 plan: 2 GB RAM, 2 vCPU) and the Vite
+AWS Lightsail instance (Mumbai, $24 plan: 4 GB RAM, 2 vCPU) and the Vite
 frontend as a Vercel project. It assumes the repository has been committed and
 pushed to a Git provider that the instance and Vercel can both read. The sizing
 and cost reasoning is in [docs/COST_ESTIMATION.md](../docs/COST_ESTIMATION.md).
@@ -201,7 +201,7 @@ Files used in this section:
 | File | Purpose |
 | --- | --- |
 | `grooming_api_node/Dockerfile` | Builds the API image (API and worker entry points) |
-| `grooming_api_node/docker-compose.yml` | Runs the container: auto-restart, `127.0.0.1:8000` only, `NODE_ENV=production`, 1.4 GB memory cap, rotated logs |
+| `grooming_api_node/docker-compose.yml` | Runs the container: auto-restart, `127.0.0.1:8000` only, `NODE_ENV=production`, 3.2 GB memory cap, rotated logs |
 | `deploy/lightsail/nginx/facultytrack-api.conf` | HTTPS, 10 MB uploads, 90 s timeout, real client IP, token-free access log |
 | `deploy/lightsail/setup-server.sh` | One-time instance setup: Docker, Nginx, Certbot, 2 GB swap, certificate |
 | `deploy/lightsail/deploy.sh` | Every release: build, start, health check, automatic rollback |
@@ -212,7 +212,7 @@ Files used in this section:
 | --- | --- |
 | Region | Asia Pacific (Mumbai) `ap-south-1`, the same region as SES and Rekognition |
 | Platform / blueprint | Linux, OS only, **Ubuntu 24.04 LTS** |
-| Plan | **$12/month, dual-stack (IPv4)**: 2 GB RAM, 2 vCPU, 60 GB SSD |
+| Plan | **$24/month, dual-stack (IPv4)**: 4 GB RAM, 2 vCPU, 80 GB SSD |
 | Static IP | Create one and attach it (free while attached) |
 | Automatic snapshots | Enable (daily) |
 
@@ -260,15 +260,21 @@ nano .env   # fill in every Required row of the table below
 
 Copy the production values from the current deployment and use the table in
 "API environment contract" below. `docker-compose.yml` forces
-`NODE_ENV=production` regardless of the file. Recommended values for the $12
-plan:
+`NODE_ENV=production` regardless of the file. Recommended values for the $24
+plan (50 tablets capturing at once):
 
 ```dotenv
 PROCESS_ROLE=all
 TRUST_PROXY_HOPS=1
 EVALUATION_CONCURRENCY=4
-CHECKIN_CONCURRENCY_LIMIT=10
+CHECKIN_CONCURRENCY_LIMIT=50
+REKOGNITION_MAX_ATTEMPTS=4
 ```
+
+`CHECKIN_CONCURRENCY_LIMIT=50` needs the 3.2 GB memory cap in
+`docker-compose.yml`, so never run it on the 2 GB plan. Also ask AWS (Service
+Quotas → Amazon Rekognition) to raise the Mumbai `SearchFacesByImage` quota
+from its default of 5 per second to 20–25 per second.
 
 ### 3.5 Deploy and update
 
