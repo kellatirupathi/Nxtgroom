@@ -133,12 +133,24 @@ export async function fetchInstructorRoster() {
 export async function saveInstructorRoster(db, records) {
   if (!records.length) return { upserted: 0, modified: 0 };
   const now = new Date();
-  const operations = records.map((record) => {
-    const owned = { ...record };
+  // A role set in NxtTrack (Settings > Config > Role names, the Instructors
+  // form or an import) is kept: BigQuery's role fills it only when it is empty,
+  // which includes everyone the sync creates.
+  const operations = records.flatMap((record) => {
+    const { instructor_role: role, ...owned } = record;
     for (const key of ["email"]) {
       if (owned[key] === null) delete owned[key];
     }
-    return {
+    const roleWhenEmpty = role ? [{
+      updateOne: {
+        filter: {
+          instructor_user_id: record.instructor_user_id,
+          $or: [{ instructor_role: null }, { instructor_role: { $exists: false } }, { instructor_role: "" }],
+        },
+        update: { $set: { instructor_role: role } },
+      },
+    }] : [];
+    return [{
       updateOne: {
         filter: { instructor_user_id: record.instructor_user_id },
         update: {
@@ -153,7 +165,7 @@ export async function saveInstructorRoster(db, records) {
         },
         upsert: true,
       },
-    };
+    }, ...roleWhenEmpty];
   });
 
   let upserted = 0;

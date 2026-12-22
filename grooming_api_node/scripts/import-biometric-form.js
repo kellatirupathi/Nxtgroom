@@ -8,6 +8,8 @@
 //   --map <file>    JSON of university name -> institute name or ID, for names
 //                   that do not match an institute exactly, e.g. {"NRI": "NRI Institute"};
 //                   a key "row 107" sets the institute for that sheet row only
+//   --update-roles  also set each existing person's role to the form's role (their
+//                   current roles are saved first to scripts/data/role-backup-<time>.json)
 //   --file <file>   the form's CSV (default scripts/data/biometric-form.csv: the
 //                   "Form Responses 1" tab downloaded as CSV)
 //
@@ -41,6 +43,7 @@ import { enrollReferencePhoto } from "../src/services/referencePhotos.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
+const updateRoles = args.includes("--update-roles");
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const file = option("--file") || path.join(here, "data", "biometric-form.csv");
 const mapFile = option("--map");
@@ -144,7 +147,7 @@ async function main() {
   }
 
   const all = await db.collection("instructors").find({}, {
-    projection: { name: 1, email: 1, employee_id: 1, instructor_user_id: 1, phone_no: 1, gender: 1, college_id: 1, face_ids: 1, deleted_at: 1, role: 1, instructor_role: 1 },
+    projection: { name: 1, email: 1, employee_id: 1, instructor_user_id: 1, phone_no: 1, gender: 1, college_id: 1, face_ids: 1, deleted_at: 1, role: 1, instructor_role: 1, source: 1 },
   }).toArray();
   const colleges = (await db.collection("colleges").find({}).toArray()).filter(isActive);
   const active = all.filter(isActive);
@@ -219,6 +222,18 @@ async function main() {
         else plan.fills.instructor_user_id = row.userId;
       }
       if (!record.gender && row.gender) plan.fills.gender = row.gender;
+      const currentRole = String(record.instructor_role || record.role || "").trim();
+      if (updateRoles && !row.role) {
+        plan.notes.push(`role "${row.roleText}" is not in Settings > Config > Role names, so it was kept`);
+      } else if (updateRoles && currentRole !== row.role) {
+        plan.fills.instructor_role = row.role;
+        plan.fills.role = row.role;
+        plan.roleChange = {
+          id: own, name: record.name, from: currentRole, to: row.role, synced: record.source === "bigquery",
+          role: record.role ?? null, instructor_role: record.instructor_role ?? null,
+        };
+        plan.notes.push(`role ${currentRole || "(none)"} -> ${row.role}`);
+      }
       plan.needsPhoto = !(Array.isArray(record.face_ids) && record.face_ids.some(Boolean));
       plan.action = Object.keys(plan.fills).length || plan.needsPhoto ? "update" : "no change";
       continue;
@@ -250,6 +265,14 @@ async function main() {
       college_id: String(institute.college._id),
       ...(row.phone ? { phone_no: row.phone } : {}),
     };
+  }
+
+  // Every role about to change, saved first so it can be put back.
+  const roleChanges = plans.filter((plan) => plan.roleChange).map((plan) => plan.roleChange);
+  if (apply && roleChanges.length) {
+    const backup = path.join(here, "data", `role-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+    await writeFile(backup, JSON.stringify(roleChanges, null, 2), "utf8");
+    console.log(`Current roles saved to ${backup}`);
   }
 
   // Save (with --apply) and fetch the photos.
@@ -313,6 +336,15 @@ async function main() {
   console.log(`Responses: ${plans.length} (instructors in the database: ${active.length})`);
   for (const action of new Set(plans.map((plan) => plan.action))) {
     console.log(`  ${action}: ${count((plan) => plan.action === action)}`);
+  }
+  if (updateRoles) {
+    const moves = new Map();
+    for (const change of roleChanges) {
+      const key = `${change.from || "(none)"} -> ${change.to}`;
+      moves.set(key, (moves.get(key) || 0) + 1);
+    }
+    console.log(`Role changes: ${roleChanges.length} (${roleChanges.filter((change) => change.synced).length} of them come from Sync Data)`);
+    for (const [key, n] of moves) console.log(`  ${key}: ${n}`);
   }
   const photoStates = new Map();
   for (const plan of work) {

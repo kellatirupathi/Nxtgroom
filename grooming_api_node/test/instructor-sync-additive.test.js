@@ -46,7 +46,7 @@ test("instructors missing from BigQuery are untouched, not removed", async () =>
   const db = recordingDb();
   await saveInstructorRoster(db, roster);
 
-  const targeted = db.operations().map((op) => op.updateOne.filter.instructor_user_id);
+  const targeted = [...new Set(db.operations().map((op) => op.updateOne.filter.instructor_user_id))];
   assert.deepEqual(targeted, ["U-1"]);
   assert.equal(
     targeted.includes("U-GONE"),
@@ -61,9 +61,24 @@ test("changed values are written, and new people are inserted", async () => {
   const [{ updateOne }] = db.operations();
 
   assert.equal(updateOne.upsert, true, "a new instructor is inserted");
-  assert.equal(updateOne.update.$set.instructor_role, "CENTRAL_INSTRUCTOR");
   assert.equal(updateOne.update.$set.institute_name, "Vivekananda global University");
   assert.equal(updateOne.update.$set.instructor_category, "TECH");
+});
+
+test("BigQuery's role fills an empty role but never replaces one set in NxtTrack", async () => {
+  const db = recordingDb();
+  await saveInstructorRoster(db, roster);
+  const [upsert, fill] = db.operations().map((op) => op.updateOne);
+
+  assert.equal("instructor_role" in upsert.update.$set, false, "the sync does not overwrite the role");
+  assert.equal(fill.upsert, undefined, "filling the role never creates anyone");
+  assert.equal(fill.filter.instructor_user_id, "U-1");
+  assert.deepEqual(fill.filter.$or, [{ instructor_role: null }, { instructor_role: { $exists: false } }, { instructor_role: "" }]);
+  assert.deepEqual(fill.update, { $set: { instructor_role: "CENTRAL_INSTRUCTOR" } });
+
+  const withoutRole = recordingDb();
+  await saveInstructorRoster(withoutRole, [{ ...roster[0], instructor_role: null }]);
+  assert.equal(withoutRole.operations().length, 1, "no role from BigQuery, nothing to fill");
 });
 
 test("fields NxtTrack owns are set only when the record is created", async () => {
