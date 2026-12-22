@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
 import {
+  IMPORT_ROLES,
   commitImportRows,
   fetchSheetCsv,
   loadImportPhoto,
@@ -65,6 +66,7 @@ async function deps(overrides = {}) {
     fetcher: async () => ({ buffer, contentType: "image/jpeg" }),
     faceConfigured: true,
     checkQuality: async () => ({ ok: true, quality: { sharpness: 80, brightness: 70, confidence: 99 } }),
+    roleNames: async () => IMPORT_ROLES,
     ...overrides,
   };
 }

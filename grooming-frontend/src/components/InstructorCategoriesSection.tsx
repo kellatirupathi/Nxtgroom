@@ -1,22 +1,73 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, Tags, Trash2, UserCog, X, type LucideIcon } from 'lucide-react';
 import { apiFetch, apiJson, invalidateCache } from '../api';
 import {
   CATEGORIES_PATH,
   CATEGORY_MAX_LENGTH,
-  categoryNameProblem,
-  categoryPath,
   cleanCategoryName,
   instructorsLabel,
+  namePath,
+  nameProblem,
   type InstructorCategory,
 } from '../lib/instructorCategories';
+import { ROLE_NAME_MAX_LENGTH, ROLES_PATH } from '../lib/instructorRoleNames';
 import ConfirmDialog from './ConfirmDialog';
 import { useToast } from './useToast';
 
 const FIELD = 'h-10 min-w-0 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
 const ICON_BUTTON = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-40';
 
+// Config keeps two lists of names the instructor form offers: categories and
+// role names. Both are added, renamed (on their instructors too) and deleted
+// (only when unused) the same way.
+interface NameList {
+  id: string;
+  path: string;
+  maxLength: number;
+  icon: LucideIcon;
+  title: string;
+  noun: string;
+  Noun: string;
+  nouns: string;
+  placeholder: string;
+  intro: string;
+}
+
+const CATEGORY_LIST: NameList = {
+  id: 'category',
+  path: CATEGORIES_PATH,
+  maxLength: CATEGORY_MAX_LENGTH,
+  icon: Tags,
+  title: 'Instructor categories',
+  noun: 'category',
+  Noun: 'Category',
+  nouns: 'categories',
+  placeholder: 'New category, e.g. TECH',
+  intro: 'The Category choices shown when adding or editing an instructor. Categories that arrive from Sync Data are added here automatically. A category in use cannot be deleted; renaming one also renames it on its instructors.',
+};
+
+const ROLE_LIST: NameList = {
+  id: 'role',
+  path: ROLES_PATH,
+  maxLength: ROLE_NAME_MAX_LENGTH,
+  icon: UserCog,
+  title: 'Role names',
+  noun: 'role',
+  Noun: 'Role',
+  nouns: 'roles',
+  placeholder: 'New role, e.g. NIAT OPs',
+  intro: 'The Role choices shown when adding, editing or importing an instructor. Roles that arrive from Sync Data are added here automatically. A role in use cannot be deleted; renaming one also renames it on its instructors, but Sync Data sets BigQuery’s role again on the instructors it brings in.',
+};
+
 export default function InstructorCategoriesSection() {
+  return <NameListSection list={CATEGORY_LIST} />;
+}
+
+export function InstructorRolesSection() {
+  return <NameListSection list={ROLE_LIST} />;
+}
+
+function NameListSection({ list }: { list: NameList }) {
   const toast = useToast();
   const [categories, setCategories] = useState<InstructorCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,25 +79,27 @@ export default function InstructorCategoriesSection() {
   const [editName, setEditName] = useState('');
   const [editProblem, setEditProblem] = useState('');
   const [deleting, setDeleting] = useState<InstructorCategory | null>(null);
+  const Icon = list.icon;
+  const problemOf = (value: string, renaming?: string) => nameProblem(value, categories, renaming, list.noun, list.maxLength);
 
   useEffect(() => {
     let disposed = false;
-    apiFetch<InstructorCategory[]>(CATEGORIES_PATH)
+    apiFetch<InstructorCategory[]>(list.path)
       .then((data) => {
         if (!disposed) setCategories(Array.isArray(data) ? data : []);
       })
       .catch((error) => {
-        if (!disposed) setLoadError(error instanceof Error ? error.message : 'Could not load the categories.');
+        if (!disposed) setLoadError(error instanceof Error ? error.message : `Could not load the ${list.nouns}.`);
       })
       .finally(() => {
         if (!disposed) setLoading(false);
       });
     return () => { disposed = true; };
-  }, []);
+  }, [list.path, list.nouns]);
 
   const saved = (next: InstructorCategory[]) => {
     setCategories(Array.isArray(next) ? next : []);
-    invalidateCache(CATEGORIES_PATH);
+    invalidateCache(list.path);
   };
 
   const failed = (title: string, error: unknown) => {
@@ -55,17 +108,17 @@ export default function InstructorCategoriesSection() {
 
   const addCategory = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const problem = categoryNameProblem(newName, categories);
+    const problem = problemOf(newName);
     setAddProblem(problem);
     if (problem) return;
     const name = cleanCategoryName(newName);
     setBusy(true);
     try {
-      saved(await apiJson<InstructorCategory[]>(CATEGORIES_PATH, { method: 'POST', body: { name } }));
+      saved(await apiJson<InstructorCategory[]>(list.path, { method: 'POST', body: { name } }));
       setNewName('');
-      toast.success('Category added', { detail: name });
+      toast.success(`${list.Noun} added`, { detail: name });
     } catch (error) {
-      failed('Could not add the category', error);
+      failed(`Could not add the ${list.noun}`, error);
     } finally {
       setBusy(false);
     }
@@ -85,7 +138,7 @@ export default function InstructorCategoriesSection() {
   const renameCategory = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editing) return;
-    const problem = categoryNameProblem(editName, categories, editing);
+    const problem = problemOf(editName, editing);
     setEditProblem(problem);
     if (problem) return;
     const name = cleanCategoryName(editName);
@@ -95,15 +148,15 @@ export default function InstructorCategoriesSection() {
     }
     setBusy(true);
     try {
-      const result = await apiJson<{ moved: number; categories: InstructorCategory[] }>(categoryPath(editing), { method: 'PUT', body: { name } });
-      saved(result.categories);
+      const result = await apiJson<{ moved: number; categories?: InstructorCategory[]; roles?: InstructorCategory[] }>(namePath(list.path, editing), { method: 'PUT', body: { name } });
+      saved(result.categories ?? result.roles ?? []);
       invalidateCache('/api/v2/instructors?include_feedback=false');
-      toast.success('Category renamed', {
+      toast.success(`${list.Noun} renamed`, {
         detail: result.moved ? `${editing} is now ${name} for ${instructorsLabel(result.moved)}.` : `${editing} is now ${name}.`,
       });
       cancelEdit();
     } catch (error) {
-      failed('Could not rename the category', error);
+      failed(`Could not rename the ${list.noun}`, error);
     } finally {
       setBusy(false);
     }
@@ -113,42 +166,40 @@ export default function InstructorCategoriesSection() {
     if (!deleting) return;
     setBusy(true);
     try {
-      saved(await apiFetch<InstructorCategory[]>(categoryPath(deleting.name), { method: 'DELETE' }));
-      toast.success('Category deleted', { detail: deleting.name });
+      saved(await apiFetch<InstructorCategory[]>(namePath(list.path, deleting.name), { method: 'DELETE' }));
+      toast.success(`${list.Noun} deleted`, { detail: deleting.name });
       setDeleting(null);
     } catch (error) {
-      failed('Could not delete the category', error);
+      failed(`Could not delete the ${list.noun}`, error);
     } finally {
       setBusy(false);
     }
   };
 
+  const headingId = `instructor-${list.nouns}`;
   return (
-    <section aria-labelledby="instructor-categories" className="mt-6">
-      <h3 id="instructor-categories" className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
-        <Tags size={16} className="text-indigo-600" aria-hidden="true" />
-        Instructor categories
+    <section aria-labelledby={headingId} className="mt-6">
+      <h3 id={headingId} className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
+        <Icon size={16} className="text-indigo-600" aria-hidden="true" />
+        {list.title}
       </h3>
-      <p className="mb-3 text-sm text-slate-500">
-        The Category choices shown when adding or editing an instructor. Categories that arrive from Sync Data are added here
-        automatically. A category in use cannot be deleted; renaming one also renames it on its instructors.
-      </p>
+      <p className="mb-3 text-sm text-slate-500">{list.intro}</p>
 
       <div className="rounded-md border border-slate-200 bg-white">
         <form onSubmit={addCategory} className="flex flex-wrap items-start gap-2 border-b border-slate-100 p-4">
           <div className="flex min-w-0 flex-1 flex-col">
-            <label htmlFor="new-category" className="sr-only">New category</label>
+            <label htmlFor={`new-${list.id}`} className="sr-only">New {list.noun}</label>
             <input
-              id="new-category"
+              id={`new-${list.id}`}
               value={newName}
-              maxLength={CATEGORY_MAX_LENGTH}
-              placeholder="New category, e.g. TECH"
+              maxLength={list.maxLength}
+              placeholder={list.placeholder}
               onChange={(event) => { setNewName(event.target.value); setAddProblem(''); }}
               aria-invalid={Boolean(addProblem)}
-              aria-describedby={addProblem ? 'new-category-problem' : undefined}
+              aria-describedby={addProblem ? `new-${list.id}-problem` : undefined}
               className={`${FIELD} w-full`}
             />
-            {addProblem && <p id="new-category-problem" className="mt-1 text-xs font-medium text-rose-700">{addProblem}</p>}
+            {addProblem && <p id={`new-${list.id}-problem`} className="mt-1 text-xs font-medium text-rose-700">{addProblem}</p>}
           </div>
           <button
             type="submit"
@@ -161,31 +212,31 @@ export default function InstructorCategoriesSection() {
         </form>
 
         {loading ? (
-          <p className="p-6 text-center text-sm text-slate-400">Loading categories…</p>
+          <p className="p-6 text-center text-sm text-slate-400">Loading {list.nouns}…</p>
         ) : loadError ? (
           <p role="alert" className="m-4 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{loadError}</p>
         ) : categories.length === 0 ? (
-          <p className="p-6 text-center text-sm text-slate-400">No categories yet. Add the first one above.</p>
+          <p className="p-6 text-center text-sm text-slate-400">No {list.nouns} yet. Add the first one above.</p>
         ) : (
-          <ul className="divide-y divide-slate-100" aria-label="Instructor categories">
+          <ul className="divide-y divide-slate-100" aria-label={list.title}>
             {categories.map((category) => (
               <li key={category.name} className="flex items-center gap-3 px-4 py-3">
                 {editing === category.name ? (
                   <form onSubmit={renameCategory} className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <label htmlFor="rename-category" className="sr-only">New name for {category.name}</label>
+                      <label htmlFor={`rename-${list.id}`} className="sr-only">New name for {category.name}</label>
                       <input
-                        id="rename-category"
+                        id={`rename-${list.id}`}
                         autoFocus
                         value={editName}
-                        maxLength={CATEGORY_MAX_LENGTH}
+                        maxLength={list.maxLength}
                         onChange={(event) => { setEditName(event.target.value); setEditProblem(''); }}
                         onKeyDown={(event) => { if (event.key === 'Escape') cancelEdit(); }}
                         aria-invalid={Boolean(editProblem)}
-                        aria-describedby={editProblem ? 'rename-category-problem' : undefined}
+                        aria-describedby={editProblem ? `rename-${list.id}-problem` : undefined}
                         className={`${FIELD} w-full`}
                       />
-                      {editProblem && <p id="rename-category-problem" className="mt-1 text-xs font-medium text-rose-700">{editProblem}</p>}
+                      {editProblem && <p id={`rename-${list.id}-problem`} className="mt-1 text-xs font-medium text-rose-700">{editProblem}</p>}
                     </div>
                     <button type="submit" disabled={busy} aria-label={`Save the new name for ${category.name}`} title="Save" className={`${ICON_BUTTON} mt-1 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 focus:ring-emerald-500`}>
                       <Check size={15} aria-hidden="true" />
@@ -225,8 +276,8 @@ export default function InstructorCategoriesSection() {
         open={Boolean(deleting)}
         destructive
         busy={busy}
-        title="Delete category"
-        message={`Delete the category ${deleting?.name ?? ''}?`}
+        title={`Delete ${list.noun}`}
+        message={`Delete the ${list.noun} ${deleting?.name ?? ''}?`}
         detail="It will no longer be offered when adding or editing an instructor."
         confirmLabel="Delete"
         onCancel={() => setDeleting(null)}

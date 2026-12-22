@@ -26,7 +26,8 @@ import {
 } from '../src/attendanceFilters.ts';
 import { instituteSortFromQuery, instituteSortToQuery } from '../src/dashboardFormat.ts';
 import { escalationPeriodFromParam, escalationQueryParams, weekdayFromParam } from '../src/lib/escalationReport.ts';
-import { categoryNameProblem, categoryOptions, categoryPath, inUseCategories } from '../src/lib/instructorCategories.ts';
+import { categoryNameProblem, categoryOptions, categoryPath, inUseCategories, namePath, nameProblem } from '../src/lib/instructorCategories.ts';
+import { ROLES_PATH, roleNamesOf } from '../src/lib/instructorRoleNames.ts';
 
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
@@ -166,8 +167,24 @@ test('the instructor form offers the configured categories, and Config manages t
   assert.ok(form.includes('instructor_category: ins.instructor_category || \'\','));
   assert.ok(read('components/ConfigSettingsSection.tsx').includes('<InstructorCategoriesSection />'));
   const section = read('components/InstructorCategoriesSection.tsx');
-  assert.ok(section.includes("apiJson<InstructorCategory[]>(CATEGORIES_PATH, { method: 'POST', body: { name } })"));
-  assert.ok(section.includes("categoryPath(editing), { method: 'PUT', body: { name } }"));
-  assert.ok(section.includes("categoryPath(deleting.name), { method: 'DELETE' }"));
+  assert.ok(section.includes("apiJson<InstructorCategory[]>(list.path, { method: 'POST', body: { name } })"));
+  assert.ok(section.includes("namePath(list.path, editing), { method: 'PUT', body: { name } }"));
+  assert.ok(section.includes("namePath(list.path, deleting.name), { method: 'DELETE' }"));
   assert.ok(section.includes('disabled={busy || editing !== null || category.count > 0}'), 'a category in use cannot be deleted');
+  assert.ok(section.includes('path: CATEGORIES_PATH,'));
+});
+
+test('Config manages the instructor role names, and the instructor form and import offer them', () => {
+  assert.deepEqual(roleNamesOf([{ name: 'MENTOR', count: 2 }, { name: 'NIAT OPs', count: 0 }]), ['MENTOR', 'NIAT OPs']);
+  assert.deepEqual(roleNamesOf(null), ['INSTRUCTOR', 'CENTRAL_INSTRUCTOR', 'CENTRAL_TEAM', 'MENTOR', 'OTHER'], 'the built-in roles until the list loads');
+  assert.equal(nameProblem('niat ops', [{ name: 'NIAT OPs', count: 0 }], undefined, 'role', 80), 'That role already exists.');
+  assert.equal(namePath(ROLES_PATH, 'NIAT OPs'), '/api/v2/settings/config/roles/NIAT%20OPs');
+  assert.ok(read('components/ConfigSettingsSection.tsx').includes('<InstructorRolesSection />'));
+  const section = read('components/InstructorCategoriesSection.tsx');
+  assert.ok(section.includes('path: ROLES_PATH,'));
+  assert.ok(section.includes("title: 'Role names',"));
+  assert.ok(read('components/InstructorManagement.tsx').includes('apiFetchCached<InstructorCategory[]>(ROLES_PATH)'));
+  const dialog = read('components/InstructorImportDialog.tsx');
+  assert.ok(dialog.includes('{roles.map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}'));
+  assert.ok(dialog.includes('Role is {roleChoices(roles)}.'));
 });

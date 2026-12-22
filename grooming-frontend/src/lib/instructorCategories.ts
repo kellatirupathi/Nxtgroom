@@ -6,20 +6,29 @@ export interface InstructorCategory {
   count: number;
 }
 
+// The same list editing serves Settings > Config > Role names.
+export function namePath(base: string, name: string): string {
+  return `${base}/${encodeURIComponent(name)}`;
+}
+
 export function categoryPath(name: string): string {
-  return `${CATEGORIES_PATH}/${encodeURIComponent(name)}`;
+  return namePath(CATEGORIES_PATH, name);
 }
 
 export function cleanCategoryName(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
 }
 
-export function categoryNameProblem(value: string, existing: InstructorCategory[], renaming?: string): string {
+export function nameProblem(value: string, existing: InstructorCategory[], renaming: string | undefined, noun: string, maxLength: number): string {
   const name = cleanCategoryName(value);
-  if (!name) return 'Enter a category name.';
-  if (name.length > CATEGORY_MAX_LENGTH) return `Use at most ${CATEGORY_MAX_LENGTH} characters.`;
+  if (!name) return `Enter a ${noun} name.`;
+  if (name.length > maxLength) return `Use at most ${maxLength} characters.`;
   const clash = existing.some((category) => category.name !== renaming && category.name.toLowerCase() === name.toLowerCase());
-  return clash ? 'That category already exists.' : '';
+  return clash ? `That ${noun} already exists.` : '';
+}
+
+export function categoryNameProblem(value: string, existing: InstructorCategory[], renaming?: string): string {
+  return nameProblem(value, existing, renaming, 'category', CATEGORY_MAX_LENGTH);
 }
 
 export function categoryOptions(configured: string[], current: string | null | undefined): string[] {

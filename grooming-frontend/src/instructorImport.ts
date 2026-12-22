@@ -215,9 +215,9 @@ export function guessGender(value: string | undefined): string {
   return '';
 }
 
-export function guessRole(value: string | undefined): string {
+export function guessRole(value: string | undefined, roles: readonly string[] = INSTRUCTOR_ROLES): string {
   const key = comparable(firstValue('role', value ?? ''));
-  return INSTRUCTOR_ROLES.find((role) => comparable(role) === key) ?? '';
+  return roles.find((role) => comparable(role) === key) ?? '';
 }
 
 export function guessCollegeId(value: string | undefined, colleges: readonly College[]): string {
@@ -277,7 +277,10 @@ export function isGoogleSheetLink(value: string): boolean {
   }
 }
 
+// CENTRAL_TEAM reads as "Central Team"; a name typed in Settings > Config >
+// Role names, such as "NIAT OPs", is shown as typed.
 export function roleLabel(role: string): string {
+  if (/[a-z]/.test(role)) return role;
   return role
     .toLowerCase()
     .split(/[_\s]+/)

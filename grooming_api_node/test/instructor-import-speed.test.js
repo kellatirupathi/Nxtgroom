@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
 import {
+  IMPORT_ROLES,
   commitImportRows,
   createKeyedLock,
   createLimiter,
@@ -85,6 +86,7 @@ test("a photo checked by the preview is not downloaded or checked again by the i
   };
   const cache = new PhotoCache();
   const deps = {
+    roleNames: async () => IMPORT_ROLES,
     photoCache: cache,
     faceConfigured: true,
     fetcher: async () => { downloads += 1; return { buffer: jpeg, contentType: "image/jpeg" }; },
@@ -129,6 +131,7 @@ test("rows are written in parallel, except rows for the same institute", async (
   const perCollege = { c1: 0, c2: 0 };
   let perCollegePeak = 0;
   const deps = {
+    roleNames: async () => IMPORT_ROLES,
     photoCache: null,
     faceConfigured: true,
     updateInstructor: async (_db, _id, fields) => {

@@ -5,6 +5,7 @@ import { INSTRUCTOR_ROLES, instructorRoleOptions } from '../src/instructorRoles.
 test('the form offers instructor, central instructor, central team, mentor and other', () => {
   assert.deepEqual([...INSTRUCTOR_ROLES], ['INSTRUCTOR', 'CENTRAL_INSTRUCTOR', 'CENTRAL_TEAM', 'MENTOR', 'OTHER']);
   assert.deepEqual(instructorRoleOptions([]), ['INSTRUCTOR', 'CENTRAL_INSTRUCTOR', 'CENTRAL_TEAM', 'MENTOR', 'OTHER']);
+  assert.deepEqual(instructorRoleOptions(['MENTOR'], null, ['MENTOR', 'NIAT OPs']), ['MENTOR', 'NIAT OPs'], 'the Settings list replaces the built-in one');
 });
 
 test('the standard roles always come first, in the same order', () => {

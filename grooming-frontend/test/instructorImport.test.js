@@ -158,6 +158,7 @@ test('only a Google Sheets address counts as a sheet link', () => {
 test('roles read as words in the preview', () => {
   assert.equal(roleLabel('CENTRAL_INSTRUCTOR'), 'Central Instructor');
   assert.equal(roleLabel('MENTOR'), 'Mentor');
+  assert.equal(roleLabel('NIAT OPs'), 'NIAT OPs', 'a name typed in Settings is shown as typed');
 });
 
 test('the template has every heading and an example row the import reads back', () => {
@@ -196,6 +197,8 @@ test('the correction form is preselected from the sheet however it was written',
   assert.equal(guessGender('x'), '');
   assert.equal(guessRole('central team.'), 'CENTRAL_TEAM');
   assert.equal(guessRole('Teacher'), '');
+  assert.equal(guessRole('niat ops'), '');
+  assert.equal(guessRole('niat ops', ['MENTOR', 'NIAT OPs']), 'NIAT OPs', 'a role added in Settings is recognised');
   const colleges = [
     { _id: 'c1', name: 'Hyderabad – Kondapur Campus', location: '' },
     { _id: 'c2', name: 'City College', location: 'A' },

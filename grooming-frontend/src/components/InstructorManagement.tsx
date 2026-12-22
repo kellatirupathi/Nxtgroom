@@ -18,6 +18,7 @@ import { PagingBar } from './TablePagination';
 import { useToast } from './useToast';
 import { FIRST_PAGE_SIZE, usePagination } from '../lib/pagination';
 import { CATEGORIES_PATH, categoryOptions, inUseCategories, type InstructorCategory } from '../lib/instructorCategories';
+import { ROLES_PATH, roleNamesOf } from '../lib/instructorRoleNames';
 import { recordsPagePath } from '../lib/instructorRecords';
 import { useLocation } from '../lib/useLocation';
 import { canDo } from '../lib/pageAccess';
@@ -100,6 +101,7 @@ export default function InstructorManagement() {
   const [categories, setCategories] = useState<string[] | null>(
     Array.isArray(cachedCategories) ? cachedCategories.map((category) => category.name) : null,
   );
+  const [roleNames, setRoleNames] = useState<string[]>(() => roleNamesOf(readStale<InstructorCategory[]>(ROLES_PATH)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -174,6 +176,11 @@ export default function InstructorManagement() {
     apiFetchCached<InstructorCategory[]>(CATEGORIES_PATH)
       .then((data) => {
         if (!disposed && Array.isArray(data)) setCategories(data.map((category) => category.name));
+      })
+      .catch(() => undefined);
+    apiFetchCached<InstructorCategory[]>(ROLES_PATH)
+      .then((data) => {
+        if (!disposed && Array.isArray(data)) setRoleNames(roleNamesOf(data));
       })
       .catch(() => undefined);
     return () => { disposed = true; };
@@ -357,8 +364,9 @@ export default function InstructorManagement() {
     () => instructorRoleOptions(
       instructors.map((instructor) => instructor.instructor_role || instructor.role),
       formData.role,
+      roleNames,
     ),
-    [instructors, formData.role],
+    [instructors, formData.role, roleNames],
   );
 
   const instituteFor = (ins: Instructor): string =>

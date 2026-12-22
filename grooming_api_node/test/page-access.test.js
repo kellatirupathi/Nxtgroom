@@ -42,6 +42,8 @@ test("each page's own calls are recognised, and shared lookups stay open", () =>
     ["GET", "/api/v2/instructors?include_feedback=false", "BOA", null],
     ["PATCH", "/api/v2/instructors/i1/gender", "BOA", null],
     ["GET", "/api/v2/settings/config/categories", "ADMIN", null],
+    ["GET", "/api/v2/settings/config/roles", "ADMIN", null],
+    ["POST", "/api/v2/settings/config/roles", "ADMIN", "settings"],
     ["GET", "/api/v2/attendance/today?date=2026-12-20", "BOA", null],
     ["GET", "/api/v2/attendance/a1/photo/check_in", "BOA", null],
     ["GET", "/api/v2/auth/me", "BOA", null],

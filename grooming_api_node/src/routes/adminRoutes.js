@@ -36,6 +36,12 @@ import {
   renameInstructorCategory,
 } from "../services/instructorCategories.js";
 import {
+  addInstructorRoleName,
+  deleteInstructorRoleName,
+  listInstructorRoleNames,
+  renameInstructorRoleName,
+} from "../services/instructorRoleNames.js";
+import {
   describeCollegeIdentification,
   getIdentificationSettings,
   IDENTIFICATION_MODES,
@@ -1191,6 +1197,53 @@ adminRouter.delete(
   asyncRoute(async (req, res) => {
     const result = await deleteInstructorCategory(req.app.locals.db, req.params.name, req.currentUser?.email || null);
     return categoryFailure(res, result) ?? res.json(result.categories);
+  })
+);
+
+function roleNameFailure(res, result) {
+  if (result.outcome === "invalid") return res.status(422).json({ detail: result.detail });
+  if (result.outcome === "duplicate") return res.status(409).json({ detail: "That role already exists" });
+  if (result.outcome === "not_found") return res.status(404).json({ detail: "Role not found" });
+  if (result.outcome === "in_use") {
+    return res.status(409).json({
+      detail: `${result.count} ${result.count === 1 ? "instructor has" : "instructors have"} this role. Give them another role first.`,
+    });
+  }
+  return null;
+}
+
+adminRouter.get(
+  "/settings/config/roles",
+  requirePage("settings", "instructors"),
+  asyncRoute(async (req, res) => {
+    return res.json(await listInstructorRoleNames(req.app.locals.db));
+  })
+);
+
+adminRouter.post(
+  "/settings/config/roles",
+  requirePage("settings"),
+  asyncRoute(async (req, res) => {
+    const result = await addInstructorRoleName(req.app.locals.db, req.body?.name, req.currentUser?.email || null);
+    return roleNameFailure(res, result) ?? res.status(201).json(result.roles);
+  })
+);
+
+adminRouter.put(
+  "/settings/config/roles/:name",
+  requirePage("settings"),
+  asyncRoute(async (req, res) => {
+    const result = await renameInstructorRoleName(req.app.locals.db, req.params.name, req.body?.name, req.currentUser?.email || null);
+    return roleNameFailure(res, result) ?? res.json({ moved: result.moved, roles: result.roles });
+  })
+);
+
+adminRouter.delete(
+  "/settings/config/roles/:name",
+  requirePage("settings"),
+  asyncRoute(async (req, res) => {
+    const result = await deleteInstructorRoleName(req.app.locals.db, req.params.name, req.currentUser?.email || null);
+    return roleNameFailure(res, result) ?? res.json(result.roles);
   })
 );
 

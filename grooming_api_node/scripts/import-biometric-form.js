@@ -5,7 +5,6 @@
 //   node scripts/import-biometric-form.js --apply    saves the changes and adds the photos
 //
 // Options:
-//   --include-ops   also add NIAT OPs people who are not in the database yet (role Other)
 //   --map <file>    JSON of university name -> institute name or ID, for names
 //                   that do not match an institute exactly, e.g. {"NRI": "NRI Institute"};
 //                   a key "row 107" sets the institute for that sheet row only
@@ -20,7 +19,9 @@
 //     and added to face recognition, the same as Instructors > Edit > photo.
 //     A person who already has a photo keeps it.
 //   - Not in the database: added as a new instructor at the institute whose
-//     name matches the university. NIAT OPs are skipped unless --include-ops.
+//     name matches the university, with the form's role. The role must be in
+//     Settings > Config > Role names (add "NIAT OPs" there first); people with
+//     any other role are listed as problems. An existing person's role is kept.
 // The report (scripts/data/biometric-form-report.csv, kept out of git) has one
 // line per response. Uses the database and R2 in grooming_api_node/.env.
 
@@ -32,13 +33,14 @@ import { closeDatabaseConnection, connectToDatabase } from "../src/config/db.js"
 import { createInstructorGuarded } from "../src/routes/instructorRoutes.js";
 import { isFaceRecognitionConfigured } from "../src/services/faceRecognition.js";
 import { loadImportPhoto, matchCollege, normalizeImportGender, normalizeImportRole } from "../src/services/instructorImport.js";
+import { DEFAULT_ROLE_NAMES } from "../src/services/instructorRoleNames.js";
 import { isPhotoStorageConfigured } from "../src/services/photoStorage.js";
+import { getSetting } from "../src/stores/settingsStore.js";
 import { enrollReferencePhoto } from "../src/services/referencePhotos.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
-const includeOps = args.includes("--include-ops");
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const file = option("--file") || path.join(here, "data", "biometric-form.csv");
 const mapFile = option("--map");
@@ -115,8 +117,6 @@ function readRows(text) {
       phone: tidyPhone(get("phone")),
       gender: normalizeImportGender(get("gender")),
       roleText,
-      ops: /niat\s*ops/i.test(roleText),
-      role: normalizeImportRole(roleText) || "OTHER",
       userId: /^[A-Za-z0-9_-]{3,64}$/.test(userId) ? userId : "",
       photoUrl: String(cells[photoAt] ?? "").trim(),
     };
@@ -144,13 +144,21 @@ async function main() {
   }
 
   const all = await db.collection("instructors").find({}, {
-    projection: { name: 1, email: 1, employee_id: 1, instructor_user_id: 1, phone_no: 1, gender: 1, college_id: 1, face_ids: 1, deleted_at: 1 },
+    projection: { name: 1, email: 1, employee_id: 1, instructor_user_id: 1, phone_no: 1, gender: 1, college_id: 1, face_ids: 1, deleted_at: 1, role: 1, instructor_role: 1 },
   }).toArray();
   const colleges = (await db.collection("colleges").find({}).toArray()).filter(isActive);
   const active = all.filter(isActive);
   const byUserId = indexBy(all, (r) => r.instructor_user_id);
   const byEmployeeId = indexBy(all, (r) => String(r.employee_id || "").toUpperCase());
   const byEmail = indexBy(active, (r) => String(r.email || "").toLowerCase());
+
+  // The role names in Settings > Config > Role names (read only here).
+  const stored = await getSetting(db, "config_settings");
+  const roleNames = [...new Set([
+    ...(Array.isArray(stored?.instructor_role_names) ? stored.instructor_role_names : DEFAULT_ROLE_NAMES),
+    ...active.map((r) => String(r.instructor_role || r.role || "").trim()).filter(Boolean),
+  ])];
+  for (const row of rows) row.role = normalizeImportRole(row.roleText, roleNames);
 
   // Who each response belongs to.
   const plans = rows.map((row) => {
@@ -215,8 +223,8 @@ async function main() {
       plan.action = Object.keys(plan.fills).length || plan.needsPhoto ? "update" : "no change";
       continue;
     }
-    if (row.ops && !includeOps) { plan.action = "skipped"; plan.notes.push("NIAT OPs, not in the database"); continue; }
     const problems = [];
+    if (!row.role) problems.push(`role "${row.roleText}" is not in Settings > Config > Role names`);
     if (row.name.length < 2) problems.push("name is missing");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) problems.push(`email "${row.email}" is not valid`);
     if (!row.gender) problems.push("gender is missing");

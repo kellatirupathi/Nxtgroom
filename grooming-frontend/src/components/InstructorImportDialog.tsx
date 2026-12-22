@@ -39,7 +39,7 @@ import {
   type ImportField,
   type ImportRow,
 } from '../instructorImport';
-import { INSTRUCTOR_ROLES } from '../instructorRoles';
+import { ROLES_PATH, roleNamesOf } from '../lib/instructorRoleNames';
 import type { College } from '../types';
 
 interface PreviewValue {
@@ -100,12 +100,12 @@ function toReadyRow(source: ImportRow, result: PreviewResult): ReadyRow {
   };
 }
 
-function initialDraft(flaggedRow: FlaggedRow, colleges: College[]): ImportRow {
+function initialDraft(flaggedRow: FlaggedRow, colleges: College[], roles: readonly string[]): ImportRow {
   const raw = flaggedRow.raw;
   return {
     ...raw,
     gender: guessGender(raw.gender),
-    role: guessRole(raw.role),
+    role: guessRole(raw.role, roles),
     institute: guessCollegeId(raw.institute, colleges),
   };
 }
@@ -124,8 +124,11 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 const REQUIRED_LABELS = IMPORT_COLUMNS.filter((column) => column.required).map((column) => column.label);
 const OPTIONAL_LABELS = IMPORT_COLUMNS.filter((column) => !column.required).map((column) => column.label);
-const ROLE_LABELS = INSTRUCTOR_ROLES.map(roleLabel);
-const ROLE_CHOICES = `${ROLE_LABELS.slice(0, -1).join(', ')} or ${ROLE_LABELS[ROLE_LABELS.length - 1]}`;
+// "Instructor, Central Team or NIAT OPs", from Settings > Config > Role names.
+function roleChoices(roles: readonly string[]): string {
+  const labels = roles.map(roleLabel);
+  return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]}` : labels.join('');
+}
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -161,6 +164,7 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
   const [flaggedNotice, setFlaggedNotice] = useState('');
   const [loadedColleges, setLoadedColleges] = useState<College[]>([]);
   const colleges = givenColleges.length ? givenColleges : loadedColleges;
+  const [roles, setRoles] = useState<string[]>(() => roleNamesOf(null));
   const fileInput = useRef<HTMLInputElement | null>(null);
   const stopRequested = useRef(false);
   const activeRequests = useRef(new Set<AbortController>());
@@ -173,6 +177,14 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
       .catch(() => undefined);
     return () => { disposed = true; };
   }, [givenColleges.length]);
+
+  useEffect(() => {
+    let disposed = false;
+    apiFetchCached<unknown>(ROLES_PATH)
+      .then((rows) => { if (!disposed && Array.isArray(rows)) setRoles(roleNamesOf(rows)); })
+      .catch(() => undefined);
+    return () => { disposed = true; };
+  }, []);
 
   useEffect(() => () => {
     stopRequested.current = true;
@@ -320,12 +332,12 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
     void saveCsvFile('instructor-import-flagged.csv', lines.map((cells) => cells.map(csvCell).join(',')).join('\r\n'));
   };
 
-  const draftFor = (flaggedRow: FlaggedRow): ImportRow => drafts[flaggedRow.row] ?? initialDraft(flaggedRow, colleges);
+  const draftFor = (flaggedRow: FlaggedRow): ImportRow => drafts[flaggedRow.row] ?? initialDraft(flaggedRow, colleges, roles);
 
   const updateDraft = (flaggedRow: FlaggedRow, field: ImportField, value: string) => {
     setDrafts((current) => ({
       ...current,
-      [flaggedRow.row]: { ...(current[flaggedRow.row] ?? initialDraft(flaggedRow, colleges)), [field]: value },
+      [flaggedRow.row]: { ...(current[flaggedRow.row] ?? initialDraft(flaggedRow, colleges, roles)), [field]: value },
     }));
   };
 
@@ -571,7 +583,7 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
                     what is on record.
                   </p>
                   <p className="text-xs text-slate-500">
-                    Gender is Male or Female. Role is {ROLE_CHOICES}. Institute is the institute’s name as it appears
+                    Gender is Male or Female. Role is {roleChoices(roles)}. Institute is the institute’s name as it appears
                     here, or its ID. Photo Link is a public link to a clear, front-facing photo (a Google Drive link
                     shared with anyone works). Columns can be in any order, headings and values are not case-sensitive,
                     and extra columns are ignored. Where a cell has two values the first is used. Rows with a problem
@@ -752,6 +764,7 @@ export default function InstructorImportDialog({ colleges: givenColleges, onClos
                         item={item}
                         draft={draftFor(item)}
                         colleges={colleges}
+                        roles={roles}
                         open={editing.has(item.row)}
                         checking={rechecking.has(item.row)}
                         busy={rechecking.size > 0}
@@ -906,6 +919,7 @@ interface FlaggedEditorProps {
   item: FlaggedRow;
   draft: ImportRow;
   colleges: College[];
+  roles: readonly string[];
   open: boolean;
   checking: boolean;
   busy: boolean;
@@ -914,7 +928,7 @@ interface FlaggedEditorProps {
   onCheck: () => void;
 }
 
-function FlaggedEditor({ item, draft, colleges, open, checking, busy, onToggle, onChange, onCheck }: FlaggedEditorProps) {
+function FlaggedEditor({ item, draft, colleges, roles, open, checking, busy, onToggle, onChange, onCheck }: FlaggedEditorProps) {
   const marked = fieldsInError(item.errors);
   const blanks = blankRequiredFields(draft);
   const canCheck = hasIdentifier(draft);
@@ -984,7 +998,7 @@ function FlaggedEditor({ item, draft, colleges, open, checking, busy, onToggle, 
               {label('role', 'Role')}
               <select id={id('role')} value={draft.role ?? ''} onChange={(event) => onChange('role', event.target.value)} aria-invalid={marked.has('role') || undefined} className={fieldClass(marked.has('role'))}>
                 <option value="">Select role...</option>
-                {INSTRUCTOR_ROLES.map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
+                {roles.map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
               </select>
               {sheetHad('role') && <p className="mt-1 text-xs text-slate-500">Sheet had “{sheetHad('role')}”</p>}
             </div>

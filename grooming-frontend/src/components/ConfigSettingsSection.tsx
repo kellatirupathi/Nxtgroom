@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { apiFetch, apiJson } from '../api';
 import AiModelSettings from './AiModelSettings';
-import InstructorCategoriesSection from './InstructorCategoriesSection';
+import InstructorCategoriesSection, { InstructorRolesSection } from './InstructorCategoriesSection';
 import SupportEmailSettings from './support/SupportEmailSettings';
 import { Toggle } from './SettingsPage';
 import { useToast } from './useToast';
@@ -86,6 +86,7 @@ export default function ConfigSettingsSection() {
       </div>
 
       <InstructorCategoriesSection />
+      <InstructorRolesSection />
     </section>
     </>
   );

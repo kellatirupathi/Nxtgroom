@@ -228,7 +228,7 @@ export function pageForRequest(method, url, role) {
   if (path === "/instructors" && method === "POST") return "instructors";
   if (/^\/instructors\/[^/]+$/.test(path) && write) return "instructors";
 
-  if (path === "/settings/config/categories" && !write) return null;
+  if ((path === "/settings/config/categories" || path === "/settings/config/roles") && !write) return null;
   if (/^\/settings(\/|$)/.test(path)) return "settings";
 
   if (/^\/attendance\/(auto|auto\/group|check-in|check-out)$/.test(path) && write) return "attendance";

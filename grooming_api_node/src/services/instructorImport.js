@@ -4,6 +4,7 @@ import { detectImageMimeType } from "../imageValidation.js";
 import { normalizeInstructorImage } from "../imageProcessor.js";
 import { checkFaceQuality, isFaceRecognitionConfigured } from "./faceRecognition.js";
 import { enrollReferencePhoto } from "./referencePhotos.js";
+import { listInstructorRoleNames } from "./instructorRoleNames.js";
 import {
   fetchPublicUrl,
   isGoogleHost,
@@ -19,7 +20,12 @@ function roleWords(role) {
   return role.toLowerCase().split("_").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
 }
 
-const ROLE_CHOICES = `${IMPORT_ROLES.slice(0, -1).map(roleWords).join(", ")} or ${roleWords(IMPORT_ROLES.at(-1))}`;
+// "Instructor, Central Team or NIAT OPs": codes such as CENTRAL_TEAM read as
+// words; names typed in Settings > Config > Role names stay as typed.
+function roleChoices(roles) {
+  const words = roles.map((role) => (/[a-z]/.test(role) ? role : roleWords(role)));
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}` : words.join("");
+}
 
 const MULTI_VALUE_SEPARATORS = {
   name: /[\n;|]/,
@@ -150,9 +156,9 @@ function comparable(value) {
   return text(value).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-export function normalizeImportRole(value) {
+export function normalizeImportRole(value, roles = IMPORT_ROLES) {
   const key = comparable(value);
-  return IMPORT_ROLES.find((role) => comparable(role) === key) ?? null;
+  return roles.find((role) => comparable(role) === key) ?? null;
 }
 
 export function normalizeImportGender(value) {
@@ -185,7 +191,7 @@ export function photoLinkError(photoUrl) {
   }
 }
 
-export function validateImportFields(raw, colleges, { requirePhoto = true, keptRole = "" } = {}) {
+export function validateImportFields(raw, colleges, { requirePhoto = true, keptRole = "", roles = IMPORT_ROLES } = {}) {
   const errors = [];
   const cell = (field) => firstValue(field, raw?.[field]);
   const name = cell("name").replace(/\s+/g, " ");
@@ -204,10 +210,10 @@ export function validateImportFields(raw, colleges, { requirePhoto = true, keptR
   else if (!gender) errors.push(`Gender "${genderText}" must be Male or Female`);
 
   const roleText = cell("role");
-  const role = normalizeImportRole(roleText)
+  const role = normalizeImportRole(roleText, roles)
     ?? (keptRole && comparable(roleText) === comparable(keptRole) ? keptRole : null);
   if (!roleText) errors.push("Role is missing");
-  else if (!role) errors.push(`Role "${roleText}" must be ${ROLE_CHOICES}`);
+  else if (!role) errors.push(`Role "${roleText}" must be ${roleChoices(roles)}`);
 
   const institute = matchCollege(cell("institute"), colleges);
   if (institute.error) errors.push(institute.error);
@@ -368,6 +374,8 @@ function resolveDeps(deps = {}) {
     updateInstructor: deps.updateInstructor,
     photoCache: deps.photoCache !== undefined ? deps.photoCache : (deps.fetcher ? null : sharedPhotoCache),
     enrollPhoto: deps.enrollPhoto || enrollReferencePhoto,
+    // The role names in Settings > Config > Role names.
+    roleNames: deps.roleNames || (async (database) => (await listInstructorRoleNames(database)).map((role) => role.name)),
     // A BOA's import: only their own institute's instructors.
     onlyCollegeId: deps.onlyCollegeId || null,
   };
@@ -410,7 +418,7 @@ export function fillFromRecord(raw, record) {
 }
 
 async function checkRows(db, rows, deps) {
-  const colleges = await loadColleges(db);
+  const [colleges, roles] = await Promise.all([loadColleges(db), deps.roleNames(db)]);
   const found = await findMatchingInstructors(db, rows.map(importKeys));
   const checked = rows.map((raw) => {
     const match = matchExisting(importKeys(raw), found);
@@ -422,7 +430,7 @@ async function checkRows(db, rows, deps) {
       row: raw?.row ?? null,
       match,
       filled,
-      ...validateImportFields(merged, colleges, { requirePhoto: false, keptRole }),
+      ...validateImportFields(merged, colleges, { requirePhoto: false, keptRole, roles }),
     };
   });
   const seenEmails = new Set();
