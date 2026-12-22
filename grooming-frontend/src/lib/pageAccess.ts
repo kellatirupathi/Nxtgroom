@@ -32,6 +32,19 @@ export function canOpenTab(tab: string, pages: readonly string[] | null | undefi
   return pages.includes(page);
 }
 
+// What the signed-in account may not do on its pages ("<page>:<action>", from
+// the server). Kept here so any screen can hide a switched-off button without
+// it being passed down; the server refuses the action either way.
+let deniedActions: readonly string[] = [];
+
+export function setDeniedActions(list: readonly string[] | null | undefined) {
+  deniedActions = Array.isArray(list) ? list : [];
+}
+
+export function canDo(page: string, action: 'add' | 'edit' | 'delete' | 'export' | 'more'): boolean {
+  return !deniedActions.includes(`${page}:${action}`);
+}
+
 // The first screen this user may open among those their role can see.
 export function firstOpenTab(candidates: readonly string[], pages: readonly string[] | null | undefined): string {
   return HOME_ORDER.find((tab) => candidates.includes(tab) && canOpenTab(tab, pages)) || 'more';

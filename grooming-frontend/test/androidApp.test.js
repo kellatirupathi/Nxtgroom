@@ -41,7 +41,7 @@ test('inside the app, Export hands the CSV to the native file saver', async () =
   assert.match(options.content, /\r\nAsha,/);
 });
 
-test('a failed save reaches the Export button, which reports it', async () => {
+test('a failed save reaches the Export pop-up, which reports it', async () => {
   globalThis.Capacitor = { getPlatform: () => 'android', nativePromise: () => Promise.reject(new Error('FileSaver not implemented')) };
   try {
     await assert.rejects(downloadAttendanceCsv([], { from: '', to: '' }), /not implemented/);
@@ -49,8 +49,9 @@ test('a failed save reaches the Export button, which reports it', async () => {
     delete globalThis.Capacitor;
   }
   const table = read('src/components/DailyAttendanceTable.tsx');
-  assert.match(table, /downloadAttendanceCsv\(filteredRecords, range\)\.catch\(/);
-  assert.match(table, /toast\.error\('Could not export the records'/);
+  assert.match(table, /onExport=\{\(\{ fileName, columns \}\) => downloadAttendanceCsv\(filteredRecords, range, columns, fileName\)\}/);
+  const dialog = read('src/components/ExportDialog.tsx');
+  assert.match(dialog, /catch \(exportError\) \{\s*setError\(/, 'the pop-up shows the error instead of closing');
 });
 
 test('the native plugin is registered under the name the page calls', () => {

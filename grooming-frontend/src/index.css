@@ -3,6 +3,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tailwind 4 shows the plain arrow on buttons. Everything that can be clicked
+   shows the hand again, and a control that is switched off shows "not allowed".
+   A class on the element (cursor-default, cursor-not-allowed) still wins. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not(:disabled),
+  [role="tab"]:not(:disabled),
+  [role="option"]:not([aria-disabled="true"]),
+  [role="switch"]:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator,
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  label:has(> input[type="radio"]:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
 /* The app's accent colour. Every screen uses the `indigo-*` classes for it, so
    this one block sets it everywhere: a clear blue that sits with the light-blue
    sidebar. */
@@ -34,10 +65,10 @@
    a smaller root size shrinks text, spacing and panels together, like the
    browser at 80-90% zoom. About 13px on a 1366-1536px wide screen, growing to
    15px at 1920px and the normal 16px on very wide screens. Phones, tablets and
-   the attendance camera screen keep 16px. Breakpoints are unaffected: media
+   the full-screen attendance camera keep 16px. Breakpoints are unaffected: media
    queries in rem use the browser's default size, not this one. */
 @media (min-width: 64rem) {
-  html.compact-ui {
+  html.compact-ui:not(.camera-full-screen) {
     font-size: clamp(13px, calc(0.52vw + 5px), 16px);
   }
 }
@@ -316,4 +347,188 @@ body {
 }
 .rich-text div {
   min-height: 1.5em;
+}
+
+/* ---- Help page: the user manuals, in the app's own type and colours ---- */
+.help-doc {
+  color: #334155;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.help-doc h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #0f172a;
+}
+.help-doc h2 {
+  margin: 2.5rem 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+  scroll-margin-top: 8rem;
+}
+.help-doc h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+.help-doc h4 {
+  margin: 1.25rem 0 0.4rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+.help-doc p {
+  margin: 0.6rem 0;
+}
+.help-doc ul,
+.help-doc ol {
+  margin: 0.6rem 0;
+  padding-left: 1.4rem;
+}
+.help-doc ul {
+  list-style: disc;
+}
+.help-doc ol {
+  list-style: decimal;
+}
+.help-doc li {
+  margin: 0.25rem 0;
+}
+.help-doc strong {
+  font-weight: 600;
+  color: #1e293b;
+}
+.help-doc a {
+  color: #4f46e5;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.help-doc a:hover {
+  color: #4338ca;
+}
+.help-doc code {
+  border-radius: 4px;
+  background: #f1f5f9;
+  padding: 1px 5px;
+  font-size: 0.9em;
+}
+.help-doc .help-table {
+  margin: 1rem 0 1.25rem;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+}
+.help-doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.help-doc th,
+.help-doc td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.6rem 0.85rem;
+  text-align: left;
+  vertical-align: top;
+}
+.help-doc th {
+  background: #f8fafc;
+  font-weight: 600;
+  color: #334155;
+}
+.help-doc tr:last-child td {
+  border-bottom: 0;
+}
+.help-doc td:first-child {
+  font-weight: 600;
+  color: #1e293b;
+}
+.help-doc .note,
+.help-doc .important {
+  margin: 1rem 0;
+  border: 1px solid #e0e7ff;
+  border-left: 4px solid #6366f1;
+  border-radius: 0.5rem;
+  background: #eef2ff;
+  padding: 0.75rem 1rem;
+}
+.help-doc .important {
+  border-color: #fed7aa;
+  border-left-color: #f97316;
+  background: #fff7ed;
+}
+.help-doc .note > :first-child,
+.help-doc .important > :first-child {
+  margin-top: 0;
+}
+.help-doc .note > :last-child,
+.help-doc .important > :last-child {
+  margin-bottom: 0;
+}
+.help-doc .muted,
+.help-doc .subtitle {
+  color: #64748b;
+}
+.help-doc .pass {
+  color: #047857;
+  font-weight: 600;
+}
+.help-doc .fail {
+  color: #be123c;
+  font-weight: 600;
+}
+.help-doc .na {
+  color: #475569;
+  font-weight: 600;
+}
+.help-doc .step {
+  margin: 1rem 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+.help-doc .step h3 {
+  margin-top: 0;
+}
+.help-doc .num {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-right: 0.5rem;
+  border-radius: 9999px;
+  background: #4f46e5;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff;
+}
+.help-doc .btn {
+  display: inline-block;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.375rem;
+  background: #f8fafc;
+  padding: 0 0.4rem;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: #334155;
+}
+.help-doc a.download {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.375rem;
+  background: #4f46e5;
+  padding: 0.6rem 1.1rem;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+}
+.help-doc a.download:hover {
+  background: #4338ca;
+  color: #fff;
 }

@@ -92,7 +92,7 @@ test("the audit log, holidays, logins and reminders are wired in", async () => {
   }
   const admin = (await readFile(new URL("../src/routes/adminRoutes.js", import.meta.url), "utf8")).replaceAll("\r\n", "\n");
   assert.ok(admin.includes('adminRouter.get(\n  "/settings/audit-log",\n  requireRootAdmin,'), "super admin only");
-  assert.ok(admin.includes('adminRouter.post(\n  "/settings/holidays",\n  requireSuperAdmin,'));
+  assert.ok(admin.includes('adminRouter.post(\n  "/settings/holidays",\n  requirePage("settings"),'));
   const reminders = await readFile(new URL("../src/services/attendanceReminders.js", import.meta.url), "utf8");
   assert.match(reminders, /if \(await isHoliday\(db, due\.dateKey\)\) \{/);
   const worker = await readFile(new URL("../src/services/evaluationWorker.js", import.meta.url), "utf8");

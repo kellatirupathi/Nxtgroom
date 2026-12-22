@@ -16,7 +16,7 @@ import { openSecret } from "./secretBox.js";
 import { createWorkerMonitor } from "./workerHealth.js";
 import { createIdleBackoff, createWakeSignal } from "./workerPacing.js";
 
-// Webhooks: when something happens in FacultyTrack, a signed JSON POST goes to
+// Webhooks: when something happens in NxtTrack, a signed JSON POST goes to
 // each active webhook subscribed to it, as long as its owner may still see that
 // data (a BOA's only for their own institute). Deliveries are queued in
 // webhook_jobs and retried with growing waits; each one is kept for 14 days so
@@ -138,7 +138,7 @@ export async function queueTestEvent(db, hook) {
     id: newEventId(),
     type: "ping",
     created_at: now.toISOString(),
-    data: { webhook_id: String(hook._id), message: "This is a test event from FacultyTrack." },
+    data: { webhook_id: String(hook._id), message: "This is a test event from NxtTrack." },
   }, now);
   webhookQueued.notify();
   return job;

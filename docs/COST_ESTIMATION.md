@@ -1,4 +1,4 @@
-# FacultyTrack — Monthly Cost Estimation
+# NxtTrack — Monthly Cost Estimation
 
 **Setup:** AWS Lightsail $12 plan (backend) + MongoDB Atlas Flex (database) + Vercel Pro (frontend)
 **Load:** 1,000 instructors across ~50 campuses, 1 check-in + 1 check-out per day

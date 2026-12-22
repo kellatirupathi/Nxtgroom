@@ -190,10 +190,6 @@ export default function GoogleSignInButton({ onLogin, onError, disabled }: Googl
           </span>
         )}
       </div>
-
-      <p className="mt-3 text-center text-xs text-slate-400">
-        Sign-in only. Your Google account must already be registered by an administrator.
-      </p>
     </div>
   );
 }

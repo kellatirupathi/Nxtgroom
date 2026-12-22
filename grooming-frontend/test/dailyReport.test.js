@@ -103,7 +103,8 @@ test('the full-day page has the asked-for columns, two photo icons and two repor
   assert.match(page, /aria-label="Search instructor name"/);
   assert.match(page, /<option value="">All institutes<\/option>/);
   assert.match(page, /<option value="">All statuses<\/option>/);
-  assert.match(page, /saveCsvFile\(dayReportFileName\(report\.date_label, report\.institute\), dayReportCsv\(rows\)\)/);
+  assert.match(page, /defaultName=\{dayReportFileName\(report\.date_label, report\.institute\)\.replace\(/);
+  assert.match(page, /saveCsvFile\(`\$\{fileName\}\.csv`, dayReportCsv\(rows, columns\)\)/);
   assert.match(page, /Export CSV/);
   assert.match(page, /title="Check-in photo"[\s\S]*onOpen\(\{ row, kind: 'checkin' \}\)/);
   assert.match(page, /title="Check-out photo"[\s\S]*onOpen\(\{ row, kind: 'checkout' \}\)/);
@@ -165,7 +166,7 @@ test('Settings has a Reports tab listing each day with its counts and report lin
   assert.match(tab, /const REFRESH_MS = 60_000;/, 'the counts stay current');
   assert.match(tab, /max=\{latestMonth\}/, 'no future months');
   assert.match(tab, /const path = dayReportApiPath\(url\);/);
-  assert.match(tab, /saveCsvFile\(dayReportFileName\(report\.date_label, report\.institute\), dayReportCsv\(report\.rows\)\)/);
+  assert.match(tab, /saveCsvFile\(`\$\{fileName\}\.csv`, dayReportCsv\(report\.rows, columns\)\)/, 'the report is fetched when Export is pressed');
   assert.match(tab, /return `\$\{DAYS_PATH\}\/\$\{encodeURIComponent\(date\)\}\/campuses`;/);
   assert.equal((tab.match(/<ReportLink url=\{day\.report_url\}/g) || []).length, 2, 'the overall report stays on every day');
   assert.equal((tab.match(/\{day\.report_url && <CampusToggle /g) || []).length, 2, 'with Campuses beside it');

@@ -102,7 +102,7 @@ function requestOnce(url, { timeoutMs, maxBytes }) {
       lookup: publicOnlyLookup,
       timeout: timeoutMs,
       headers: {
-        "user-agent": "FacultyTrack-Import/1.0",
+        "user-agent": "NxtTrack-Import/1.0",
         accept: "*/*",
       },
     }, (response) => {

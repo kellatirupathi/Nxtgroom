@@ -1,4 +1,4 @@
-import { csvCell } from '../attendanceExport.ts';
+import { csvCell, pickColumns } from '../attendanceExport.ts';
 
 export type DayStatus = 'compliant' | 'non_compliant' | 'pending' | 'unassessed' | 'error';
 
@@ -71,9 +71,13 @@ const COLUMNS: ReadonlyArray<[string, (row: DayRow) => unknown]> = [
   ['Check-out Report', (row) => row.checkout_report_url],
 ];
 
-export function dayReportCsv(rows: DayRow[]): string {
-  const header = COLUMNS.map(([title]) => csvCell(title)).join(',');
-  return [header, ...rows.map((row) => COLUMNS.map(([, read]) => csvCell(read(row))).join(','))].join('\r\n');
+/** Every column a day report export can hold, in order. */
+export const DAY_REPORT_COLUMNS: ReadonlyArray<string> = COLUMNS.map(([title]) => title);
+
+export function dayReportCsv(rows: DayRow[], columns?: ReadonlyArray<string>): string {
+  const picked = pickColumns(COLUMNS, columns);
+  const header = picked.map(([title]) => csvCell(title)).join(',');
+  return [header, ...rows.map((row) => picked.map(([, read]) => csvCell(read(row))).join(','))].join('\r\n');
 }
 
 function fileSlug(text: string): string {
@@ -85,6 +89,17 @@ export function dayReportFileName(dateLabel: string, institute?: string | null):
   const campus = institute ? fileSlug(institute) : '';
   const prefix = campus ? `daily-report-${campus}` : 'daily-report';
   return year && month && day ? `${prefix}-${year}-${month}-${day}.csv` : `${prefix}.csv`;
+}
+
+/** The usual file name (without ".csv") for a report link, read from the link itself. */
+export function dayReportNameFromUrl(reportUrl: string): string {
+  try {
+    const match = new URL(reportUrl).pathname.match(/^\/daily-report\/(\d{2})-(\d{2})-(\d{4})\/(?:([a-z0-9-]{1,80})\/)?[A-Za-z0-9_-]{16,128}\/?$/);
+    if (match) return `${match[4] ? `daily-report-${match[4]}` : 'daily-report'}-${match[3]}-${match[2]}-${match[1]}`;
+  } catch {
+    // Not a link; fall through to the plain name.
+  }
+  return 'daily-report';
 }
 
 export function dayReportApiPath(reportUrl: string): string | null {

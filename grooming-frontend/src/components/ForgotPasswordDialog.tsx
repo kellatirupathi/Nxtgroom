@@ -78,6 +78,7 @@ export default function ForgotPasswordDialog({ open, initialEmail = '', onClose 
             </div>
             <button
               type="button"
+              data-modal-dismiss
               onClick={onClose}
               className="btn-primary w-full"
             >
@@ -113,6 +114,7 @@ export default function ForgotPasswordDialog({ open, initialEmail = '', onClose 
             <div className="modal-footer">
               <button
                 type="button"
+                data-modal-dismiss
                 onClick={onClose}
                 disabled={submitting}
                 className="btn-secondary"

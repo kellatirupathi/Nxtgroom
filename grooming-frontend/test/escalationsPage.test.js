@@ -135,7 +135,9 @@ test('the page has its own address, for administrators only, and no menu lists i
   assert.equal(tabForPath('/dashboard/escalations'), 'escalations');
   const app = source('App.tsx');
   assert.match(app, /const ADMIN_TABS = new Set\(\[[^\]]*'escalations'[^\]]*\]\)/);
-  assert.match(app, /viewTab === 'escalations' && isElevatedRole\(session\.role\)/);
+  assert.match(app, /viewTab === 'escalations' && canOpen\('escalations'\)/);
+  // Admins, or a BOA the super admin gave the page to.
+  assert.match(app, /return role === 'BOA' && Array\.isArray\(pages\) && canOpenTab\(tab, pages\);/);
   assert.match(app, /<EscalationsPage onBack=\{\(\) => navigate\('dashboard'\)\} \/>/);
   for (const menu of ['components/Sidebar.tsx', 'components/BottomNav.tsx']) {
     assert.ok(!source(menu).includes('escalations'), `${menu} must not list the page`);
@@ -148,7 +150,7 @@ test('the page has its own address, for administrators only, and no menu lists i
 test('the table is Instructor, Institute and Dates, one clickable row per person, each date with its photos and reports', () => {
   const page = source('components/EscalationsPage.tsx');
   assert.match(page, /apiFetch<EscalationReport>\(escalationsPath\(\{ from: range\.from, to: range\.to \}\)\)/);
-  for (const piece of ['id="escalations-period"', 'id="escalations-from"', 'id="escalations-to"', 'id="escalations-search"', 'id="escalations-institute"', 'id="escalations-day"', 'aria-label="Clear filters"', 'escalationCsv(rows, range, window.location.origin)']) {
+  for (const piece of ['id="escalations-period"', 'id="escalations-from"', 'id="escalations-to"', 'id="escalations-search"', 'id="escalations-institute"', 'id="escalations-day"', 'aria-label="Clear filters"', 'escalationCsv(rows, range, window.location.origin, columns)']) {
     assert.ok(page.includes(piece), piece);
   }
   for (const column of ['Instructor', 'Institute', 'Dates']) {

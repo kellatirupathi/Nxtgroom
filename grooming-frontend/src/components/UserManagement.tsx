@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import PasswordInput from './PasswordInput';
-import { ChevronLeft, Plus, Search, Users as UsersIcon, ShieldCheck, X } from 'lucide-react';
+import { ChevronLeft, KeyRound, Plus, Search, Trash2, User, Users as UsersIcon, ShieldCheck, X } from 'lucide-react';
 import { apiFetch, apiFetchCached, apiJson, invalidateCache, readStale } from '../api';
 import RowActionsMenu, { type RowAction } from './RowActionsMenu';
 import ColumnHeader, { OptionsFilter, TextFilter } from './ColumnHeader';
 import { nextColumnSort, sortRows, textMatches, uniqueValues, type ColumnSort } from '../lib/tableSort';
-import UserPermissionsModal from './UserPermissionsModal';
+import UserPermissionsPanel from './UserPermissionsPanel';
 import ConfirmDialog from './ConfirmDialog';
 import SearchableSelect from './SearchableSelect';
 import { PagingBar } from './TablePagination';
@@ -14,6 +14,7 @@ import { usePagination } from '../lib/pagination';
 import { useLocation } from '../lib/useLocation';
 import { closeChildPath, dialogPath, dialogRouteFromPath, goToPath, openChildPath, pathForTab, TABS, type DialogRoute } from '../routes';
 import type { AdminUser, Boa, College, Role } from '../types';
+import { canDo } from '../lib/pageAccess';
 
 interface CreatedUser {
   id: string;
@@ -36,6 +37,7 @@ interface UserRow {
   collegeName: string;
   createdAt?: string | null;
   isSuperAdmin: boolean;
+  disabled?: boolean;
 }
 
 interface UserColumnFilters {
@@ -67,6 +69,13 @@ const EMPTY_FORM: FormState = {
   password: '',
   college_id: '',
 };
+
+function nameInitials(name: string) {
+  const parts = String(name || '?').trim().split(/\s+/);
+  return `${parts[0]?.[0] || '?'}${parts.length > 1 ? parts[parts.length - 1][0] : ''}`.toUpperCase();
+}
+
+type UserSection = 'edit' | 'password' | 'permissions';
 
 function RoleTag({ role }: { role: Role }) {
   const styles: Record<Role, string> = {
@@ -107,14 +116,13 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
   const toast = useToast();
   const { pathname } = useLocation();
 
+  // showForm: the Add User dialog. editing: the user whose page is open (/users/<id>/edit, /password or /permissions).
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
 
   const [confirmDelete, setConfirmDelete] = useState<UserRow | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [passwordFor, setPasswordFor] = useState<UserRow | null>(null);
-  const [permissionsFor, setPermissionsFor] = useState<UserRow | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [userTab, setUserTab] = useState<'admins' | 'boas'>('boas');
@@ -166,6 +174,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
       collegeName: 'All institutes',
       createdAt: admin.created_at,
       isSuperAdmin: admin.role === 'SUPER_ADMIN',
+      disabled: Boolean(admin.disabled_at),
     }));
     const boaRows: UserRow[] = boas.map((boa) => ({
       id: String(boa._id),
@@ -199,12 +208,6 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
       password: '',
       college_id: row.collegeId,
     });
-    setError('');
-    setShowForm(true);
-  };
-
-  const preparePassword = (row: UserRow) => {
-    setPasswordFor(row);
     setNewPassword('');
     setConfirmPassword('');
     setError('');
@@ -213,11 +216,17 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
   const resetDialogs = () => {
     setShowForm(false);
     setEditing(null);
-    setPasswordFor(null);
-    setPermissionsFor(null);
+    setNewPassword('');
+    setConfirmPassword('');
   };
 
-  const openDialog = (route: DialogRoute) => openChildPath(dialogPath(LIST_PATH, route));
+  // From the list, a user's page opens as a step Back returns from; moving between
+  // Details, Password and Permissions on that page replaces the address instead.
+  const openDialog = (route: DialogRoute) => {
+    const path = dialogPath(LIST_PATH, route);
+    if (dialogRouteFromPath(window.location.pathname, LIST_PATH).view === 'list') openChildPath(path);
+    else goToPath(path, { replace: true, state: window.history.state });
+  };
 
   const closeDialog = () => {
     resetDialogs();
@@ -229,20 +238,13 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
     openDialog({ view: 'new' });
   };
 
-  const openEdit = (row: UserRow) => {
-    prepareEdit(row);
-    openDialog({ view: 'edit', id: row.id });
-  };
-
-  const openPassword = (row: UserRow) => {
-    preparePassword(row);
-    openDialog({ view: 'password', id: row.id });
-  };
-
-  const openPermissions = (row: UserRow) => {
-    setPermissionsFor(row);
-    openDialog({ view: 'permissions', id: row.id });
-  };
+  // The page itself is filled in by the address effect below.
+  const openEdit = (row: UserRow) => openDialog({ view: 'edit', id: row.id });
+  const openPassword = (row: UserRow) => openDialog({ view: 'password', id: row.id });
+  const openPermissions = (row: UserRow) => openDialog({ view: 'permissions', id: row.id });
+  const openSection = (row: UserRow, section: UserSection) => (
+    section === 'edit' ? openEdit(row) : section === 'password' ? openPassword(row) : openPermissions(row)
+  );
 
   const closeForm = () => {
     if (submitting) return;
@@ -250,16 +252,16 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
     closeDialog();
   };
 
-  const latest = useRef({ showForm, editing, passwordFor, permissionsFor, rows, prepareCreate });
+  const latest = useRef({ showForm, editing, rows, prepareCreate });
   useEffect(() => {
-    latest.current = { showForm, editing, passwordFor, permissionsFor, rows, prepareCreate };
+    latest.current = { showForm, editing, rows, prepareCreate };
   });
 
   useEffect(() => {
     const current = latest.current;
     const route = dialogRouteFromPath(pathname, LIST_PATH);
     if (route.view === 'list') {
-      if (current.showForm || current.passwordFor || current.permissionsFor) resetDialogs();
+      if (current.showForm || current.editing) resetDialogs();
       return;
     }
     if (route.view === 'new') {
@@ -271,7 +273,9 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
     }
     const row = current.rows.find((item) => item.id === route.id);
     const manageable = row && (row.kind === 'boa' || isSuper);
-    const allowed = route.view === 'permissions' ? Boolean(row && (row.kind === 'boa' || (isSuper && !row.isSuperAdmin))) : manageable;
+    const allowed = route.view === 'permissions'
+      ? Boolean(row && currentRole !== 'BOA' && (row.kind === 'boa' || (isSuper && !row.isSuperAdmin)))
+      : manageable;
     if (!row || !allowed) {
       if (fetched || (row && !allowed)) {
         resetDialogs();
@@ -279,17 +283,12 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
       }
       return;
     }
-    if (route.view === 'edit' && !(current.showForm && current.editing?.id === row.id)) {
+    // Another person's page: start their forms afresh. The same person: keep what was typed.
+    if (current.editing?.id !== row.id) {
       resetDialogs();
       prepareEdit(row);
-    } else if (route.view === 'password' && current.passwordFor?.id !== row.id) {
-      resetDialogs();
-      preparePassword(row);
-    } else if (route.view === 'permissions' && current.permissionsFor?.id !== row.id) {
-      resetDialogs();
-      setPermissionsFor(row);
     }
-  }, [pathname, fetched, isSuper]);
+  }, [pathname, fetched, isSuper, currentRole]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -354,7 +353,8 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
         }
         invalidateCache(BOAS_PATH);
       }
-      closeDialog();
+      // A new user closes the Add User dialog; an edit stays on the person's page.
+      if (!editing) closeDialog();
       if (editing) {
         toast.success('User updated', { detail: form.email });
       } else if (delivery && delivery.emailed === false) {
@@ -385,16 +385,15 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
       setError('New password and confirmation do not match.');
       return;
     }
-    if (!passwordFor) return;
+    if (!editing) return;
     setSubmitting(true);
     setError('');
     try {
-      const base = passwordFor.kind === 'admin' ? ADMINS_PATH : BOAS_PATH;
-      await apiJson(`${base}/${encodeURIComponent(passwordFor.id)}/password`, {
+      const base = editing.kind === 'admin' ? ADMINS_PATH : BOAS_PATH;
+      await apiJson(`${base}/${encodeURIComponent(editing.id)}/password`, {
         method: 'POST',
         body: { new_password: newPassword },
       });
-      closeDialog();
       setNewPassword('');
       setConfirmPassword('');
       toast.success('Password updated', { detail: 'That user must sign in again.' });
@@ -421,6 +420,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
       }
       toast.success('User deleted', { detail: row.name });
       setConfirmDelete(null);
+      if (editing?.id === row.id) closeDialog();
     } catch (requestError) {
       if ((requestError as { status?: number })?.status !== 401) {
         const message = requestError instanceof Error ? requestError.message : String(requestError);
@@ -434,12 +434,13 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
   };
 
   // BOAs: delete permission (any admin) and pages (super admin). Admins: pages, set by the super admin only.
+  // A BOA given the Users page manages their institute's BOAs, but not permissions.
   function canSetPermissions(row: UserRow) {
-    return row.kind === 'boa' || (isSuper && !row.isSuperAdmin);
+    return currentRole !== 'BOA' && (row.kind === 'boa' || (isSuper && !row.isSuperAdmin));
   }
 
   const actionsFor = (row: UserRow): RowAction[] => {
-    const manageable = row.kind === 'boa' || isSuper;
+    const manageable = (row.kind === 'boa' || isSuper) && canDo('users', 'edit');
     const isSelf = row.email === currentEmail;
     return [
       { key: 'edit', label: 'Edit', icon: 'edit', disabled: !manageable, onSelect: () => openEdit(row) },
@@ -461,7 +462,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
         label: 'Delete',
         icon: 'delete',
         destructive: true,
-        disabled: !manageable || row.isSuperAdmin || isSelf,
+        disabled: !(row.kind === 'boa' || isSuper) || !canDo('users', 'delete') || row.isSuperAdmin || isSelf,
         onSelect: () => setConfirmDelete(row),
       },
     ];
@@ -523,8 +524,212 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
   const tableCardRef = useRef<HTMLDivElement | null>(null);
   const mobileListRef = useRef<HTMLUListElement | null>(null);
 
+  const userFields = (
+    <>
+              <div>
+                <label htmlFor="user-role" className="field-label">Role</label>
+                <select
+                  id="user-role"
+                  value={form.role}
+                  disabled={Boolean(editing)}
+                  onChange={(event) => setForm({ ...form, role: event.target.value as 'ADMIN' | 'BOA' })}
+                  className={inputClass}
+                >
+                  {isSuper && <option value="ADMIN">Admin — full access, all colleges</option>}
+                  <option value="BOA">BOA — scoped to one college</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="user-name" className="field-label">Full name</label>
+                <input id="user-name" required minLength={2} maxLength={120} className={inputClass} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+              </div>
+
+              <div>
+                <label htmlFor="user-email" className="field-label">Email</label>
+                <input id="user-email" required type="email" maxLength={254} className={inputClass} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+              </div>
+
+              {form.role === 'BOA' && (
+                <>
+                  <div>
+                    <label htmlFor="user-employee" className="field-label">Employee ID</label>
+                    <input id="user-employee" required maxLength={50} className={inputClass} value={form.employee_id} onChange={(event) => setForm({ ...form, employee_id: event.target.value })} />
+                  </div>
+                  <div>
+                    <label htmlFor="user-college" className="field-label">Institute</label>
+                    <SearchableSelect
+                      id="user-college"
+                      ariaLabel="Institute"
+                      placeholder="Select an institute…"
+                      value={form.college_id}
+                      onChange={(next) => setForm({ ...form, college_id: next })}
+                      options={colleges.map((college) => ({
+                        value: String(college._id),
+                        label: college.name,
+                        hint: college.location,
+                      }))}
+                    />
+                  </div>
+                </>
+              )}
+
+    </>
+  );
+
+  // The person's own page: Details, Password and Permissions down the left, the chosen one on the right.
+  const route = dialogRouteFromPath(pathname, LIST_PATH);
+  const section: UserSection | null = route.view === 'edit' || route.view === 'password' || route.view === 'permissions' ? route.view : null;
+  const pageRow = editing && section ? (rows.find((row) => row.id === editing.id) ?? editing) : null;
+  // Edit, password and permissions are tabs on the user page; only Delete sits in the header.
+  const pageDelete = pageRow ? actionsFor(pageRow).find((action) => action.key === 'delete') : undefined;
+  const pageSections = pageRow ? ([
+    ...(canSetPermissions(pageRow) ? [{ key: 'permissions', label: 'Permissions', icon: ShieldCheck }] : []),
+    { key: 'edit', label: 'Edit details', icon: User },
+    { key: 'password', label: 'Password', icon: KeyRound },
+  ] as Array<{ key: UserSection; label: string; icon: typeof User }>) : [];
+  const pageError = error && (
+    <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>
+  );
+  const joined = pageRow?.createdAt ? new Date(pageRow.createdAt) : null;
+  const pageFacts = pageRow ? [
+    { label: 'Employee ID', value: blank(pageRow.employeeId) || '—' },
+    { label: 'Institute', value: blank(pageRow.collegeName) || '—' },
+    {
+      label: 'Joined',
+      value: joined && !Number.isNaN(joined.getTime())
+        ? joined.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        : '—',
+    },
+  ] : [];
+  const userPage = pageRow && section && (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+      <div>
+        <button
+          type="button"
+          onClick={closeDialog}
+          className="inline-flex items-center gap-1 rounded text-sm font-semibold text-slate-500 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        >
+          <ChevronLeft size={18} aria-hidden="true" />
+          Users
+        </button>
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-4 px-5 py-5 lg:flex-row lg:items-center lg:gap-8">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0f2a4a] text-lg font-bold text-white">
+              {nameInitials(pageRow.name)}
+            </span>
+            <div className="min-w-0">
+              <h1 id="user-page-title" className="truncate text-xl font-extrabold text-slate-900">{pageRow.name}</h1>
+              <p className="truncate text-sm text-slate-500">{blank(pageRow.email)}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <RoleTag role={pageRow.role} />
+                {pageRow.disabled ? (
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
+                    <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
+                    Disabled
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                    Active
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          <dl className="grid grid-cols-3 gap-4 lg:flex lg:gap-8">
+            {pageFacts.map((fact) => (
+              <div key={fact.label} className="min-w-0 lg:max-w-[14rem]">
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{fact.label}</dt>
+                <dd className="mt-1 truncate text-sm font-semibold text-slate-800" title={fact.value}>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {pageDelete && !pageDelete.disabled && (
+            <div className="shrink-0">
+              <button
+                type="button"
+                onClick={pageDelete.onSelect}
+                className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-white px-3.5 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
+
+        <nav aria-label="User sections" className="flex gap-1 overflow-x-auto border-t border-slate-200 px-3">
+          {pageSections.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => { setError(''); openSection(pageRow, key); }}
+              aria-current={section === key ? 'page' : undefined}
+              className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${
+                section === key
+                  ? 'border-indigo-600 text-indigo-700'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Icon size={16} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {section === 'edit' && (
+        <form onSubmit={handleSubmit} aria-label="Edit details" className="rounded-lg border border-slate-200 bg-white px-5 py-5 shadow-sm">
+          <div className="space-y-4">
+            {pageError}
+            <div className="grid gap-4 md:grid-cols-2">{userFields}</div>
+          </div>
+          <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
+            <button type="submit" disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : 'Save changes'}</button>
+          </div>
+        </form>
+      )}
+
+      {section === 'password' && (
+        <form onSubmit={handleSetPassword} aria-label="Set new password" className="rounded-lg border border-slate-200 bg-white px-5 py-5 shadow-sm">
+          <div className="space-y-4">
+            {pageError}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label htmlFor="set-new-password" className="field-label">New password</label>
+                <PasswordInput id="set-new-password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                <p className="field-hint">Minimum 12 characters.</p>
+              </div>
+              <div>
+                <label htmlFor="set-confirm-password" className="field-label">Confirm password</label>
+                <PasswordInput id="set-confirm-password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+              </div>
+            </div>
+          </div>
+          <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
+            <button type="submit" disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : 'Update password'}</button>
+          </div>
+        </form>
+      )}
+
+      {section === 'permissions' && (
+        <UserPermissionsPanel
+          key={pageRow.id}
+          userId={String(pageRow.id)}
+          email={pageRow.email}
+          onClose={closeDialog}
+        />
+      )}
+    </div>
+  );
+
   return (
-    <section className="w-full flex flex-col h-full" aria-labelledby="users-title">
+    <section className="w-full flex flex-col h-full" aria-labelledby={userPage ? 'user-page-title' : 'users-title'}>
+      {userPage || (<>
       <div className="-mx-1 mb-3 flex items-center gap-1.5 md:hidden">
         <button
           type="button"
@@ -535,14 +740,14 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
           <ChevronLeft size={22} aria-hidden="true" />
         </button>
         <p className="flex-1 text-xl font-extrabold text-slate-900">Users</p>
-        <button
+        {canDo('users', 'add') && <button
           type="button"
           onClick={openCreate}
           aria-label="Add user"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
         >
           <Plus size={20} aria-hidden="true" />
-        </button>
+        </button>}
       </div>
       <div className="mb-3 md:hidden">
         {isSuper && (
@@ -604,18 +809,18 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
               Clear filters
             </button>
           )}
-          <button
+          {canDo('users', 'add') && <button
             type="button"
             onClick={openCreate}
             className="bg-indigo-600 text-white px-4 py-2.5 rounded-md font-bold text-sm flex items-center gap-2 hover:bg-indigo-700 transition-colors"
           >
             <Plus size={18} aria-hidden="true" />
             Add User
-          </button>
+          </button>}
         </div>
       </div>
 
-      {error && !showForm && !passwordFor && (
+      {error && !showForm && !editing && (
         <div role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>
       )}
       <div className="md:hidden">
@@ -647,7 +852,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
             </ul>
             <PagingBar paging={mobilePaging} scrollRef={mobileListRef} className="mt-3 rounded-xl border border-slate-200 bg-white" />
             <p className="mx-1 mt-3 text-[13px] leading-relaxed text-slate-500">
-              Use the ⋮ menu to edit a person, reset their password or change what they can delete.
+              Use the ⋯ menu to edit a person, reset their password or change what they can delete.
             </p>
           </>
         )}
@@ -673,7 +878,19 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
                 <tr><td colSpan={6} className="p-8 text-center text-slate-400 font-medium">{columnFiltersActive ? 'No users match these filters.' : 'No users found.'}</td></tr>
               ) : tablePaging.pageRows.map((row) => (
                 <tr key={`${row.kind}-${row.id}`} className="hover:bg-slate-50 transition-colors">
-                  <td className="p-4 font-bold text-slate-800">{row.name}</td>
+                  <td className="p-4 font-bold text-slate-800">
+                    {/* The name opens the same Edit form as ⋯ > Edit; plain text when this person can't be edited. */}
+                    {row.kind === 'boa' || isSuper ? (
+                      <button
+                        type="button"
+                        onClick={() => openEdit(row)}
+                        title={`Edit ${row.name}`}
+                        className="rounded text-left font-bold text-indigo-700 hover:text-indigo-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      >
+                        {row.name}
+                      </button>
+                    ) : row.name}
+                  </td>
                   <td className="p-4"><RoleTag role={row.role} /></td>
                   <td className="p-4 hidden md:table-cell text-sm text-slate-600">{row.email}</td>
                   <td className="p-4 hidden xl:table-cell text-sm text-slate-600">{row.employeeId}</td>
@@ -688,6 +905,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
         </div>
         {!loading && <PagingBar paging={tablePaging} scrollRef={tableCardRef} className="mt-auto border-t border-slate-200" />}
       </div>
+      </>)}
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}
@@ -705,127 +923,35 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
         onConfirm={() => confirmDelete && handleDelete(confirmDelete)}
       />
 
-      {showForm && (
+      {showForm && !editing && (
         <div className="sheet modal-overlay z-50" role="dialog" aria-modal="true" aria-labelledby="user-form-title">
           <div className="sheet-panel modal-panel max-w-md">
             <div className="modal-header">
-              <h3 id="user-form-title" className="modal-title">{editing ? 'Edit User' : 'Add User'}</h3>
+              <h3 id="user-form-title" className="modal-title">Add User</h3>
               <button type="button" onClick={closeForm} disabled={submitting} aria-label="Close" className="modal-close"><X size={20} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
               <div className="modal-body">
               {error && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>}
 
-              <div>
-                <label htmlFor="user-role" className="field-label">Role</label>
-                <select
-                  id="user-role"
-                  value={form.role}
-                  disabled={Boolean(editing)}
-                  onChange={(event) => setForm({ ...form, role: event.target.value as 'ADMIN' | 'BOA' })}
-                  className={inputClass}
-                >
-                  {isSuper && <option value="ADMIN">Admin — full access, all colleges</option>}
-                  <option value="BOA">BOA — scoped to one college</option>
-                </select>
-                {editing && <p className="field-hint">Role cannot be changed after creation.</p>}
-              </div>
+              {userFields}
 
               <div>
-                <label htmlFor="user-name" className="field-label">Full name</label>
-                <input id="user-name" required minLength={2} maxLength={120} className={inputClass} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-              </div>
-
-              <div>
-                <label htmlFor="user-email" className="field-label">Email</label>
-                <input id="user-email" required type="email" maxLength={254} className={inputClass} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
-                <p className="field-hint">Used for sign-in, including Google sign-in.</p>
-              </div>
-
-              {form.role === 'BOA' && (
-                <>
-                  <div>
-                    <label htmlFor="user-employee" className="field-label">Employee ID</label>
-                    <input id="user-employee" required maxLength={50} className={inputClass} value={form.employee_id} onChange={(event) => setForm({ ...form, employee_id: event.target.value })} />
-                  </div>
-                  <div>
-                    <label htmlFor="user-college" className="field-label">Institute</label>
-                    <SearchableSelect
-                      id="user-college"
-                      ariaLabel="Institute"
-                      placeholder="Select an institute…"
-                      value={form.college_id}
-                      onChange={(next) => setForm({ ...form, college_id: next })}
-                      options={colleges.map((college) => ({
-                        value: String(college._id),
-                        label: college.name,
-                        hint: college.location,
-                      }))}
-                    />
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label htmlFor="user-password" className="field-label">
-                  {editing ? 'New password (optional)' : 'Password (optional)'}
-                </label>
+                <label htmlFor="user-password" className="field-label">Password (optional)</label>
                 <PasswordInput id="user-password" minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
-                <p className="field-hint">
-                  {editing
-                    ? 'Leave blank to keep the current password.'
-                    : 'Leave blank to email them a link to set their own. Minimum 12 characters.'}
-                </p>
+                <p className="field-hint">Leave blank to email them a link to set their own. Minimum 12 characters.</p>
               </div>
 
               </div>
               <div className="modal-footer">
                 <button type="button" onClick={closeForm} disabled={submitting} className="btn-secondary">Cancel</button>
-                <button type="submit" disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : editing ? 'Save Changes' : 'Create User'}</button>
+                <button type="submit" disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : 'Create User'}</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {passwordFor && (
-        <div className="sheet modal-overlay z-50" role="dialog" aria-modal="true" aria-labelledby="set-password-title">
-          <div className="sheet-panel modal-panel max-w-md">
-            <div className="modal-header">
-              <h3 id="set-password-title" className="modal-title">Set new password</h3>
-              <button type="button" onClick={closeDialog} disabled={submitting} aria-label="Close" className="modal-close"><X size={20} aria-hidden="true" /></button>
-            </div>
-            <form onSubmit={handleSetPassword} className="flex min-h-0 flex-1 flex-col">
-              <div className="modal-body">
-              {error && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>}
-              <p className="text-sm text-slate-600">Setting a new password for <strong className="font-semibold text-slate-800">{passwordFor.name}</strong>.</p>
-              <div>
-                <label htmlFor="set-new-password" className="field-label">New password</label>
-                <PasswordInput id="set-new-password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-                <p className="field-hint">Minimum 12 characters.</p>
-              </div>
-              <div>
-                <label htmlFor="set-confirm-password" className="field-label">Confirm password</label>
-                <PasswordInput id="set-confirm-password" required minLength={12} maxLength={128} autoComplete="new-password" className={inputClass} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
-              </div>
-              <p className="text-xs text-slate-500">This signs that user out of all devices.</p>
-              </div>
-              <div className="modal-footer">
-                <button type="button" onClick={closeDialog} disabled={submitting} className="btn-secondary">Cancel</button>
-                <button type="submit" disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : 'Update Password'}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {permissionsFor && (
-        <UserPermissionsModal
-          userId={String(permissionsFor.id)}
-          email={permissionsFor.email}
-          onClose={closeDialog}
-        />
-      )}
     </section>
   );
 }

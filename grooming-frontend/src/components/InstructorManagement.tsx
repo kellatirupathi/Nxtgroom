@@ -1,9 +1,13 @@
 import { useCallback, useState, useEffect, useMemo, useRef, type FormEvent } from 'react';
-import { Plus, UserCog, Search, Mail, CircleAlert, Upload, X, Check } from 'lucide-react';
+import { Plus, UserCog, Search, Mail, CircleAlert, X, Check, Download, Upload } from 'lucide-react';
 import { apiFetch, apiFetchAllPages, apiFetchCached, apiJson, invalidateCache, primeCache, readStale } from '../api';
 import ConfirmDialog from './ConfirmDialog';
 import InstructorGenderCell from './InstructorGenderCell';
 import InstructorImportDialog from './InstructorImportDialog';
+import PageActionsMenu, { type PageAction } from './PageActionsMenu';
+import ExportDialog from './ExportDialog';
+import { saveCsvFile } from '../attendanceExport';
+import { INSTRUCTOR_EXPORT_COLUMNS, instructorsCsv, instructorsExportName } from '../lib/instructorExport';
 import ReferencePhotoField from './ReferencePhotoField';
 import RowActionsMenu from './RowActionsMenu';
 import ColumnHeader, { OptionsFilter, TextFilter } from './ColumnHeader';
@@ -16,6 +20,7 @@ import { FIRST_PAGE_SIZE, usePagination } from '../lib/pagination';
 import { CATEGORIES_PATH, categoryOptions, inUseCategories, type InstructorCategory } from '../lib/instructorCategories';
 import { recordsPagePath } from '../lib/instructorRecords';
 import { useLocation } from '../lib/useLocation';
+import { canDo } from '../lib/pageAccess';
 import { closeChildPath, dialogPath, dialogRouteFromPath, goToPath, openChildPath, pathWithQuery, readQueryParam, writeQueryParams } from '../routes';
 import type { College, Instructor } from '../types';
 
@@ -104,6 +109,8 @@ export default function InstructorManagement() {
   const [confirmTarget, setConfirmTarget] = useState<Instructor | null>(null);
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
   const [showImport, setShowImport] = useState(false);
+  // The rows the Export pop-up will save: what the list showed when it was opened.
+  const [exportRows, setExportRows] = useState<Instructor[] | null>(null);
   const [userIdLocked, setUserIdLocked] = useState(false);
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [columnFilters, setColumnFilters] = useState<InstructorColumnFilters>(NO_COLUMN_FILTERS);
@@ -426,6 +433,25 @@ export default function InstructorManagement() {
   const mobilePaging = usePagination(mobileInstructors, JSON.stringify([search, quickFilter]));
   const tableCardRef = useRef<HTMLDivElement | null>(null);
   const mobileListRef = useRef<HTMLUListElement | null>(null);
+  // Export saves the rows the list is showing, with search and filters applied,
+  // once every page of instructors has arrived.
+  const listComplete = !loading && !loadingMore;
+  const pageActions = (rows: Instructor[]): PageAction[] => [
+    { key: 'add', label: 'Add instructor', hint: 'One person, with a reference photo', icon: Plus, onSelect: openAddModal },
+    { key: 'import', label: 'Import', hint: 'Many at once from a spreadsheet', icon: Upload, onSelect: () => setShowImport(true) },
+    {
+      key: 'export',
+      label: 'Export',
+      hint: !listComplete
+        ? 'Waiting for the full list to load…'
+        : rows.length === 0
+          ? 'No instructors match the filters'
+          : `${rows.length.toLocaleString('en-IN')} instructor${rows.length === 1 ? '' : 's'} shown, as a CSV sheet`,
+      icon: Download,
+      disabled: !listComplete || rows.length === 0,
+      onSelect: () => setExportRows(rows),
+    },
+  ].filter((action) => canDo('instructors', action.key === 'import' ? 'more' : action.key as 'add' | 'export'));
   const instituteCount = new Set(instructors.map((ins) => String(ins.college_id || '')).filter(Boolean)).size;
   const quickChips: ReadonlyArray<{ value: QuickFilter; label: string; count?: number; dot?: string }> = [
     { value: 'all', label: 'All' },
@@ -443,14 +469,7 @@ export default function InstructorManagement() {
               {instructors.length.toLocaleString('en-IN')} across {instituteCount} institute{instituteCount === 1 ? '' : 's'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowImport(true)}
-            aria-label="Import instructors"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-          >
-            <Upload size={20} aria-hidden="true" />
-          </button>
+          <PageActionsMenu large label="Instructor actions" actions={pageActions(mobileInstructors)} />
         </div>
         <label className="relative mt-3 block">
           <span className="sr-only">Search instructors</span>
@@ -513,22 +532,7 @@ export default function InstructorManagement() {
               Clear filters
             </button>
           )}
-        <button
-            type="button"
-            onClick={openAddModal}
-            className="bg-indigo-600 text-white px-4 py-2.5 rounded-md font-bold text-sm flex flex-1 items-center justify-center gap-2 hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-200 shrink-0 sm:flex-none"
-          >
-            <Plus size={18} />
-            Add Instructor
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowImport(true)}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 shrink-0 sm:flex-none"
-          >
-            <Upload size={18} aria-hidden="true" />
-            Import
-          </button>
+          <PageActionsMenu label="Instructor actions" actions={pageActions(tableInstructors)} />
         </div>
       </div>
 
@@ -571,8 +575,8 @@ export default function InstructorManagement() {
                       label={`Actions for ${ins.name}`}
                       actions={[
                         { key: 'records', label: 'Records', icon: 'records', onSelect: () => openRecords(ins) },
-                        { key: 'edit', label: 'Edit', icon: 'edit', onSelect: () => openEditModal(ins) },
-                        { key: 'delete', label: 'Delete', icon: 'delete', destructive: true, onSelect: () => setConfirmTarget(ins) },
+                        { key: 'edit', label: 'Edit', icon: 'edit', disabled: !canDo('instructors', 'edit'), onSelect: () => openEditModal(ins) },
+                        { key: 'delete', label: 'Delete', icon: 'delete', destructive: true, disabled: !canDo('instructors', 'delete'), onSelect: () => setConfirmTarget(ins) },
                       ]}
                     />
                   </div>
@@ -676,8 +680,8 @@ export default function InstructorManagement() {
                           label={`Actions for ${ins.name}`}
                           actions={[
                             { key: 'records', label: 'Records', icon: 'records', onSelect: () => openRecords(ins) },
-                            { key: 'edit', label: 'Edit', icon: 'edit', onSelect: () => openEditModal(ins) },
-                            { key: 'delete', label: 'Delete', icon: 'delete', destructive: true, onSelect: () => setConfirmTarget(ins) },
+                            { key: 'edit', label: 'Edit', icon: 'edit', disabled: !canDo('instructors', 'edit'), onSelect: () => openEditModal(ins) },
+                            { key: 'delete', label: 'Delete', icon: 'delete', destructive: true, disabled: !canDo('instructors', 'delete'), onSelect: () => setConfirmTarget(ins) },
                           ]}
                         />
                       </div>
@@ -810,6 +814,20 @@ export default function InstructorManagement() {
           </div>
         </div>
       )}
+
+      <ExportDialog
+        open={exportRows !== null}
+        title="Export instructors"
+        defaultName={instructorsExportName()}
+        columns={INSTRUCTOR_EXPORT_COLUMNS}
+        note={exportRows ? `${exportRows.length.toLocaleString('en-IN')} instructor${exportRows.length === 1 ? '' : 's'}, as the list shows them.` : null}
+        onClose={() => setExportRows(null)}
+        onExport={async ({ fileName, columns }) => {
+          const rows = exportRows ?? [];
+          await saveCsvFile(`${fileName}.csv`, instructorsCsv(rows, instituteFor, columns));
+          toast.success(rows.length === 1 ? 'Exported 1 instructor' : `Exported ${rows.length.toLocaleString('en-IN')} instructors`);
+        }}
+      />
 
       {showImport && (
         <InstructorImportDialog

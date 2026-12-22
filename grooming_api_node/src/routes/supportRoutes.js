@@ -3,6 +3,7 @@ import multer from "multer";
 import { rateLimit } from "express-rate-limit";
 import { asyncRoute } from "../utils.js";
 import { isElevated, requireSuperAdmin, ROLES } from "../middleware/auth.js";
+import { requirePage } from "../services/pageAccess.js";
 import { isPhotoStorageConfigured } from "../services/photoStorage.js";
 import {
   activeInstitutes,
@@ -409,13 +410,13 @@ supportRouter.patch(
 
 supportRouter.get(
   "/settings",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => res.json(await getSupportSettings(req.app.locals.db)))
 );
 
 supportRouter.put(
   "/settings",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = validateSupportSettings(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });

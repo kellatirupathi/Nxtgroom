@@ -31,6 +31,16 @@ const COLUMNS: ReadonlyArray<[string, (record: AttendanceRecord) => unknown]> = 
   ['Remark', (record) => record.remarks],
 ];
 
+/** Every column the Daily Records export can hold, in order. */
+export const ATTENDANCE_EXPORT_COLUMNS: ReadonlyArray<string> = COLUMNS.map(([title]) => title);
+
+/** The columns chosen in the Export pop-up, kept in their usual order; all of them when none are given. */
+export function pickColumns<T>(all: ReadonlyArray<readonly [string, T]>, wanted?: ReadonlyArray<string>): ReadonlyArray<readonly [string, T]> {
+  if (!wanted) return all;
+  const keep = new Set(wanted);
+  return all.filter(([title]) => keep.has(title));
+}
+
 export function csvCell(value: unknown): string {
   let text = value == null ? '' : String(value);
   if (text === '--') text = '';
@@ -38,9 +48,10 @@ export function csvCell(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-export function attendanceCsv(records: AttendanceRecord[]): string {
-  const header = COLUMNS.map(([title]) => csvCell(title)).join(',');
-  const rows = records.map((record) => COLUMNS.map(([, read]) => csvCell(read(record))).join(','));
+export function attendanceCsv(records: AttendanceRecord[], columns?: ReadonlyArray<string>): string {
+  const picked = pickColumns(COLUMNS, columns);
+  const header = picked.map(([title]) => csvCell(title)).join(',');
+  const rows = records.map((record) => picked.map(([, read]) => csvCell(read(record))).join(','));
   return [header, ...rows].join('\r\n');
 }
 
@@ -80,6 +91,12 @@ export function saveCsvFile(fileName: string, csv: string): Promise<void> {
   return Promise.resolve();
 }
 
-export function downloadAttendanceCsv(records: AttendanceRecord[], range: DateRange): Promise<void> {
-  return saveCsvFile(attendanceExportFileName(range), attendanceCsv(records));
+/** Saves the records; a name typed in the Export pop-up (without ".csv") replaces the usual one. */
+export function downloadAttendanceCsv(
+  records: AttendanceRecord[],
+  range: DateRange,
+  columns?: ReadonlyArray<string>,
+  name?: string,
+): Promise<void> {
+  return saveCsvFile(name ? `${name}.csv` : attendanceExportFileName(range), attendanceCsv(records, columns));
 }

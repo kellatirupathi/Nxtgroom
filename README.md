@@ -1,6 +1,6 @@
-# FacultyTrack — NxtWave Attendance & Grooming Audit
+# NxtTrack — NxtWave Attendance & Grooming Audit
 
-FacultyTrack takes instructor attendance from a camera kiosk at each campus,
+NxtTrack takes instructor attendance from a camera kiosk at each campus,
 recognises the instructor's face, checks their grooming and attire against the
 NxtWave standards with AI, and sends reports to instructors, reporting partners
 and management.

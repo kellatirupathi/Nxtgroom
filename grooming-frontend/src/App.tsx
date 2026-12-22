@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import Sidebar from './components/Sidebar';
+import TopBar from './components/TopBar';
 import BottomNav, { NavRail } from './components/BottomNav';
 import Login from './components/Login';
 import ResetPassword from './components/ResetPassword';
@@ -19,7 +20,6 @@ import {
   type PublicFormRoute,
   type PublicReportRoute,
 } from './routes';
-import { ChangePasswordModal, ProfileModal } from './components/AccountModals';
 import { useBackClosesDialogs } from './lib/useBackClosesDialogs';
 import ForgotPasswordDialog from './components/ForgotPasswordDialog';
 import {
@@ -37,7 +37,10 @@ import {
 import { isElevatedRole, type AttendanceRecord, type CurrentUser, type Instructor, type Role } from './types';
 import { LifeBuoy } from 'lucide-react';
 import { publicSupportFromLocation, type PublicSupportRoute } from './lib/supportTickets';
-import { canOpenTab, firstOpenTab } from './lib/pageAccess';
+import { canOpenTab, firstOpenTab, setDeniedActions } from './lib/pageAccess';
+import { rememberSignIn } from './lib/signInInfo';
+
+const SIDEBAR_HIDDEN_KEY = 'nxttrack_sidebar_hidden';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const InstituteAnalytics = lazy(() => import('./components/InstituteAnalytics'));
@@ -60,6 +63,8 @@ const SupportPage = lazy(() => import('./components/support/SupportPage'));
 const PublicSupportPage = lazy(() => import('./components/support/PublicSupportPage'));
 const ApiKeysPage = lazy(() => import('./components/developer/ApiKeysPage'));
 const WebhooksPage = lazy(() => import('./components/developer/WebhooksPage'));
+const NotificationsPage = lazy(() => import('./components/NotificationsPage'));
+const ProfilePage = lazy(() => import('./components/ProfilePage'));
 
 interface SessionState {
   token: string | null;
@@ -75,7 +80,7 @@ interface SessionState {
   pages?: string[] | null;
 }
 
-type AccountModal = 'profile' | 'password' | 'forgot' | null;
+type AccountModal = 'forgot' | null;
 
 const ADMIN_TABS = new Set(['dashboard', 'institutes', 'boa-management', 'settings', 'instructor-management', 'escalations', 'instructor-records', 'form-responses', 'support']);
 
@@ -85,9 +90,15 @@ const BOA_TABS = ['overview', 'daily-records', 'help-desk', ...DEVELOPER_TABS];
 
 // The tab a role may open: admins answer tickets in Support, BOAs raise them in
 // Help Desk; a page the super admin switched off leads to the first one left on.
+// An admin screen opens for admins, and for a BOA the super admin gave its page to.
+function mayOpenTab(tab: string, role: Role | null, pages: readonly string[] | null | undefined): boolean {
+  if (!ADMIN_TABS.has(tab) || isElevatedRole(role)) return canOpenTab(tab, pages);
+  return role === 'BOA' && Array.isArray(pages) && canOpenTab(tab, pages);
+}
+
 function allowedTab(tab: string, role: Role | null, pages: readonly string[] | null | undefined): string {
   let target = tab;
-  if (ADMIN_TABS.has(target) && !isElevatedRole(role)) target = 'overview';
+  if (ADMIN_TABS.has(target) && !mayOpenTab(target, role, pages)) target = 'overview';
   else if (target === 'help-desk' && role !== 'BOA') target = isElevatedRole(role) ? 'support' : 'overview';
   if (!canOpenTab(target, pages)) {
     target = firstOpenTab(isElevatedRole(role) ? [...ADMIN_TABS, 'overview', 'daily-records', ...DEVELOPER_TABS] : BOA_TABS, pages);
@@ -120,6 +131,12 @@ export default function App() {
   const [publicReport] = useState<PublicReportRoute | null>(publicReportFromLocation);
   const [dailyReport] = useState<DailyReportRoute | null>(dailyReportFromLocation);
   const [publicForm] = useState<PublicFormRoute | null>(() => publicFormFromLocation());
+  // On laptops the sidebar can be hidden; the slim icon bar takes its place. Remembered on this computer.
+  const [sidebarHidden, setSidebarHidden] = useState(() => localStorage.getItem(SIDEBAR_HIDDEN_KEY) === '1');
+  const toggleSidebar = () => setSidebarHidden((hidden) => {
+    localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? '0' : '1');
+    return !hidden;
+  });
   const [publicSupport] = useState<PublicSupportRoute | null>(() => publicSupportFromLocation());
   const [session, setSession] = useState(initialSession);
   const [resetToken, setResetToken] = useState<string | null>(initialResetToken);
@@ -136,6 +153,7 @@ export default function App() {
   useBackClosesDialogs();
 
   const handleLogin = (token: string, role: Role) => {
+    rememberSignIn();
     setSession({ token, role, email: null, collegeId: null, validated: false });
     setSessionCheckError('');
     const home = homeTabForRole(isElevatedRole(role));
@@ -146,6 +164,7 @@ export default function App() {
   const handleLogout = useCallback(() => {
     void apiJson('/api/v2/auth/logout', { method: 'POST', auth: false }).catch(() => {});
     clearSession();
+    setDeniedActions([]);
     setSession({ token: null, role: null, email: null, collegeId: null, validated: true });
     setInstructors([]);
     setSelectedAttendanceRecord(null);
@@ -172,6 +191,7 @@ export default function App() {
           throw new Error('The server returned an invalid user role.');
         }
         saveSession(session.token as string, currentUser.role);
+        setDeniedActions(currentUser.denied_actions);
         setSession({ token: session.token, role: currentUser.role, email: currentUser.email || null, collegeId: currentUser.college_id || null, validated: true, canDeleteRecords: Boolean(currentUser.can_delete_records), canDeleteCheckout: Boolean(currentUser.can_delete_checkout), canReanalyse: Boolean(currentUser.reanalyse_enabled), faceIdentification: Boolean(currentUser.face_identification), pages: Array.isArray(currentUser.pages) ? currentUser.pages : null });
       } catch (error) {
         if (!controller.signal.aborted && (error as { status?: number })?.status !== 401) setSessionCheckError(error instanceof Error ? error.message : String(error));
@@ -216,14 +236,15 @@ export default function App() {
   }, [session.role, session.pages, selectedAttendanceRecord]);
 
   // Admin screens use a slightly smaller base size on laptops and desktops
-  // (see .compact-ui in index.css), so a full page fits at 100% zoom. The
-  // attendance camera screen keeps its normal size.
+  // (see .compact-ui in index.css), so a full page fits at 100% zoom. Every
+  // page uses it, so the sidebar and top bar keep one size; only the
+  // full-screen attendance camera goes back to the normal size.
   const shellShown = !publicReport && !dailyReport && !publicForm && !publicSupport && !resetToken && Boolean(session.token) && session.validated;
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('compact-ui', shellShown && activeTab !== 'overview');
+    root.classList.toggle('compact-ui', shellShown);
     return () => root.classList.remove('compact-ui');
-  }, [shellShown, activeTab]);
+  }, [shellShown]);
 
   useEffect(() => {
     if (publicReport || dailyReport || publicForm || publicSupport || resetToken) return undefined;
@@ -342,28 +363,39 @@ export default function App() {
   }
 
   const navTab = activeTab === 'instructor-records' ? 'instructor-management' : activeTab;
-  const canOpen = (tab: string) => canOpenTab(tab, session.pages);
+  const canOpen = (tab: string) => mayOpenTab(tab, session.role, session.pages);
   // A switched-off page is never drawn, even for the moment before the redirect.
   const viewTab = canOpen(activeTab) ? activeTab : null;
 
   return (
     <div className="flex h-[calc(100dvh-var(--shell-offset-top))] bg-[#f8f9fc] font-sans text-gray-800 overflow-hidden relative w-full">
-      <Sidebar
+      {!sidebarHidden && (
+        <Sidebar
+          activeTab={navTab}
+          navigate={navigate}
+          role={session.role}
+          canOpen={canOpen}
+        />
+      )}
+
+      <NavRail activeTab={navTab} navigate={navigate} role={session.role} canOpen={canOpen} onDesktop={sidebarHidden} />
+
+      <div className="flex flex-1 flex-col min-w-0 min-h-0">
+      <TopBar
         activeTab={navTab}
         navigate={navigate}
         role={session.role}
         canOpen={canOpen}
         email={session.email}
         onLogout={handleLogout}
-        onOpenProfile={() => setAccountModal('profile')}
-        onOpenChangePassword={() => setAccountModal('password')}
+        onOpenProfile={() => navigate('profile')}
+        onOpenChangePassword={() => navigate('change-password')}
+        sidebarHidden={sidebarHidden}
+        onToggleSidebar={toggleSidebar}
       />
-
-      <NavRail activeTab={navTab} navigate={navigate} role={session.role} canOpen={canOpen} />
-
-      <div className="flex flex-1 flex-col min-w-0 min-h-0">
+      {/* On laptops and desktops Help Desk sits in the top bar instead. */}
       {session.role === 'BOA' && canOpen('help-desk') && (
-        <div className="flex shrink-0 items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 py-1.5 md:px-6">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 py-1.5 md:px-6 lg:hidden">
           <button
             type="button"
             onClick={() => navigate('help-desk')}
@@ -386,17 +418,17 @@ export default function App() {
 
         <div className="flex flex-col xl:flex-row gap-6 items-start flex-1 min-h-0 w-full">
           <Suspense fallback={<div className="w-full"><BrandedLoader label="Loading screen" /></div>}>
-          {viewTab === 'dashboard' && isElevatedRole(session.role) && (
+          {viewTab === 'dashboard' && canOpen('dashboard') && (
             <div className="w-full h-full">
               <Dashboard onNavigate={navigate} />
             </div>
           )}
 
-          {viewTab === 'escalations' && isElevatedRole(session.role) && (
+          {viewTab === 'escalations' && canOpen('escalations') && (
             <div className="w-full h-full"><EscalationsPage onBack={() => navigate('dashboard')} /></div>
           )}
 
-          {viewTab === 'institutes' && isElevatedRole(session.role) && (
+          {viewTab === 'institutes' && canOpen('institutes') && (
             <div className="w-full h-full"><InstituteAnalytics /></div>
           )}
 
@@ -449,23 +481,23 @@ export default function App() {
             </div>
           )}
 
-          {viewTab === 'boa-management' && isElevatedRole(session.role) && (
+          {viewTab === 'boa-management' && canOpen('boa-management') && (
             <div className="w-full h-full"><UserManagement currentRole={session.role} currentEmail={session.email} /></div>
           )}
 
-          {viewTab === 'settings' && isElevatedRole(session.role) && (
+          {viewTab === 'settings' && canOpen('settings') && (
             <div className="w-full h-full"><SettingsPage role={session.role} /></div>
           )}
 
-          {viewTab === 'instructor-management' && isElevatedRole(session.role) && (
+          {viewTab === 'instructor-management' && canOpen('instructor-management') && (
             <div className="w-full h-full"><InstructorManagement /></div>
           )}
 
-          {viewTab === 'instructor-records' && isElevatedRole(session.role) && (
+          {viewTab === 'instructor-records' && canOpen('instructor-records') && (
             <div className="w-full h-full"><InstructorRecordsPage /></div>
           )}
 
-          {viewTab === 'form-responses' && isElevatedRole(session.role) && (
+          {viewTab === 'form-responses' && canOpen('form-responses') && (
             <div className="w-full h-full"><FormResponsesSection /></div>
           )}
 
@@ -473,7 +505,7 @@ export default function App() {
             <div className="w-full h-full"><HelpDeskPage email={session.email} /></div>
           )}
 
-          {viewTab === 'support' && isElevatedRole(session.role) && (
+          {viewTab === 'support' && canOpen('support') && (
             <div className="w-full h-full"><SupportPage /></div>
           )}
 
@@ -485,6 +517,24 @@ export default function App() {
             <div className="w-full h-full"><WebhooksPage role={session.role} /></div>
           )}
 
+          {viewTab === 'notifications' && (
+            <div className="w-full h-full"><NotificationsPage role={session.role} canOpen={canOpen} navigate={navigate} /></div>
+          )}
+
+          {(viewTab === 'profile' || viewTab === 'change-password') && (
+            <div className="w-full h-full">
+              <ProfilePage
+                email={session.email}
+                role={session.role}
+                collegeId={session.collegeId}
+                section={viewTab}
+                onSection={navigate}
+                onPasswordChanged={handleLogout}
+                onForgotPassword={() => setAccountModal('forgot')}
+              />
+            </div>
+          )}
+
           {viewTab === 'more' && (
             <div className="w-full h-full">
               <MorePage
@@ -492,8 +542,8 @@ export default function App() {
                 canOpen={canOpen}
                 email={session.email}
                 navigate={navigate}
-                onOpenProfile={() => setAccountModal('profile')}
-                onOpenChangePassword={() => setAccountModal('password')}
+                onOpenProfile={() => navigate('profile')}
+                onOpenChangePassword={() => navigate('change-password')}
                 onLogout={handleLogout}
               />
             </div>
@@ -509,26 +559,6 @@ export default function App() {
         canOpen={canOpen}
       />
       </div>
-
-      {accountModal === 'profile' && (
-        <ProfileModal
-          email={session.email}
-          role={session.role}
-          collegeId={session.collegeId}
-          onClose={() => setAccountModal(null)}
-        />
-      )}
-
-      {accountModal === 'password' && (
-        <ChangePasswordModal
-          onClose={() => setAccountModal(null)}
-          onPasswordChanged={() => {
-            setAccountModal(null);
-            handleLogout();
-          }}
-          onForgotPassword={() => setAccountModal('forgot')}
-        />
-      )}
 
       {accountModal === 'forgot' && (
         <ForgotPasswordDialog

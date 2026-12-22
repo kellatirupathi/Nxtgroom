@@ -15,6 +15,7 @@ import {
   effectiveAiModel,
   GEMINI_MODEL_ID,
   getAiSettings,
+  OPENAI_MODEL_ID,
   normalizeAiSettings,
   saveAiSettings,
   validateAiSettings,
@@ -27,6 +28,14 @@ import {
   requestClaudeStructured,
   toClaudeJsonSchema,
 } from "../src/services/claudeEngine.js";
+import {
+  buildOpenAiRequest,
+  openaiHttpError,
+  openaiImageUrl,
+  readOpenAiAnswer,
+  requestOpenAiStructured,
+  toOpenAiJsonSchema,
+} from "../src/services/openaiEngine.js";
 import { CLOSE_UP_JSON_SCHEMA } from "../src/services/detailCheck.js";
 import { REGION_BOXES_JSON_SCHEMA } from "../src/services/womenDetailCheck.js";
 import { evaluateImage } from "../src/services/visionEngine.js";
@@ -77,15 +86,16 @@ function fakeClient(responses) {
 
 const apiError = (status, headers = {}) => Object.assign(new Error(`status ${status}`), { status, headers });
 
-test("Gemini stays the default model and both models are listed", () => {
+test("Gemini stays the default model and every model is listed", () => {
   assert.equal(DEFAULT_AI_MODEL, "gemini-2.5-flash-lite");
-  assert.deepEqual(AI_MODEL_IDS, ["gemini-2.5-flash-lite", "claude-haiku-5-5"]);
+  assert.deepEqual(AI_MODEL_IDS, ["gemini-2.5-flash-lite", "claude-haiku-5-5", "gpt-6-luna"]);
   assert.deepEqual(normalizeAiSettings({}), { model: GEMINI_MODEL_ID });
   assert.deepEqual(normalizeAiSettings({ model: "gpt-4" }), { model: GEMINI_MODEL_ID });
   assert.deepEqual(normalizeAiSettings({ model: CLAUDE_MODEL_ID }), { model: CLAUDE_MODEL_ID });
   assert.deepEqual(aiModelsStatus(GEMINI_ONLY).map((model) => [model.id, model.configured]), [
     [GEMINI_MODEL_ID, true],
     [CLAUDE_MODEL_ID, false],
+    [OPENAI_MODEL_ID, false],
   ]);
 });
 
@@ -119,7 +129,7 @@ test("the choice is saved, read back and shown with each model's key status", as
   const view = await aiSettingsView(db, GEMINI_ONLY);
   assert.equal(view.model, CLAUDE_MODEL_ID);
   assert.equal(view.active_model, GEMINI_MODEL_ID);
-  assert.equal(view.models.length, 2);
+  assert.equal(view.models.length, 3);
   clearAiSettingsCache();
 });
 
@@ -257,5 +267,146 @@ test("the worker asks for the active model and records the model that graded the
   assert.equal((worker.match(/aiModel: await activeAiModel\(db\)/g) || []).length, 2, "both the worker and Re-analyse use it");
   assert.ok(worker.includes("model: report.model || runtimeConfig().geminiModel,"));
   const routes = await readFile(new URL("../src/routes/adminRoutes.js", import.meta.url), "utf8");
-  assert.match(routes, /"\/settings\/ai",\s*requireSuperAdmin,/);
+  assert.match(routes, /"\/settings\/ai",\s*requirePage\("settings"\),/);
+});
+
+// ---- GPT-6 Luna (OpenAI) ----
+
+const OPENAI_KEYS = { GEMINI_API_KEY: "g-key", OPENAI_API_KEY: "o-key" };
+const openaiText = (text, extra = {}) => ({
+  status: "completed",
+  output: [{ type: "message", content: [{ type: "output_text", text }] }],
+  usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: { cached_tokens: 0 } },
+  ...extra,
+});
+
+function fakeOpenAi(responses) {
+  const calls = [];
+  return {
+    calls,
+    responses: {
+      create: async (body, options) => {
+        calls.push({ body, options });
+        const next = responses.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    },
+  };
+}
+
+test("GPT-6 Luna is offered only while OPENAI_API_KEY is set, and grades photos once chosen", () => {
+  assert.deepEqual(normalizeAiSettings({ model: OPENAI_MODEL_ID }), { model: OPENAI_MODEL_ID });
+  assert.deepEqual(validateAiSettings({ model: OPENAI_MODEL_ID }, OPENAI_KEYS), { valid: true });
+  const refused = validateAiSettings({ model: OPENAI_MODEL_ID }, GEMINI_ONLY);
+  assert.equal(refused.valid, false);
+  assert.match(refused.detail, /OPENAI_API_KEY/);
+  assert.equal(effectiveAiModel(OPENAI_MODEL_ID, OPENAI_KEYS), OPENAI_MODEL_ID);
+  assert.equal(effectiveAiModel(OPENAI_MODEL_ID, GEMINI_ONLY), GEMINI_MODEL_ID, "without its key, Gemini grades");
+  const openai = aiModelsStatus(OPENAI_KEYS).find((model) => model.id === OPENAI_MODEL_ID);
+  assert.deepEqual([openai.label, openai.company, openai.provider, openai.configured], ["GPT-6 Luna", "OpenAI", "openai", true]);
+});
+
+test("the answer schemas sent to OpenAI are strict: supported keywords, closed objects, every field required", () => {
+  for (const schema of [CLOSE_UP_JSON_SCHEMA, REGION_BOXES_JSON_SCHEMA, ANSWER_SCHEMA]) {
+    const strict = toOpenAiJsonSchema(schema);
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (node.type === "object") {
+        assert.equal(node.additionalProperties, false);
+        assert.deepEqual([...node.required].sort(), Object.keys(node.properties).sort());
+      }
+      Object.values(node).forEach(walk);
+    };
+    walk(strict);
+  }
+  const trimmed = toOpenAiJsonSchema({ type: "object", properties: { a: { type: "string", title: "A", default: "x" } }, allOf: [] });
+  assert.deepEqual(trimmed, { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false });
+});
+
+test("the OpenAI request carries the model, the instructions, the photo and the strict JSON format, and is not stored", async () => {
+  const photo = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#123" } }).jpeg().toBuffer();
+  const request = await buildOpenAiRequest({
+    model: OPENAI_MODEL_ID,
+    systemInstruction: "Grade the photo.",
+    input: [{ type: "input_text", text: "Assess this." }, { type: "input_image", mimeType: "image/jpeg", data: photo.toString("base64") }],
+    jsonSchema: ANSWER_SCHEMA,
+    maxOutputTokens: 6000 + 4096,
+    thinkingBudget: 4096,
+    cacheNamespace: "male-formal",
+  });
+  assert.equal(request.model, "gpt-6-luna");
+  assert.equal(request.instructions, "Grade the photo.");
+  assert.equal(request.store, false);
+  assert.equal(request.prompt_cache_key, "nxttrack-male-formal");
+  assert.equal(request.reasoning.effort, "medium");
+  assert.equal(request.max_output_tokens, 14_192);
+  assert.deepEqual(request.text.format, { type: "json_schema", name: "grading_answer", strict: true, schema: toOpenAiJsonSchema(ANSWER_SCHEMA) });
+  const [text, image] = request.input[0].content;
+  assert.deepEqual(text, { type: "input_text", text: "Assess this." });
+  assert.equal(image.type, "input_image");
+  assert.equal(image.detail, "high");
+  assert.equal(image.image_url, `data:image/jpeg;base64,${photo.toString("base64")}`);
+  const classify = await buildOpenAiRequest({ model: OPENAI_MODEL_ID, systemInstruction: "x", input: [], jsonSchema: ANSWER_SCHEMA, maxOutputTokens: 1536, thinkingBudget: 1024 });
+  assert.equal(classify.reasoning.effort, "low", "a quick classification thinks less");
+  assert.equal(classify.prompt_cache_key, undefined);
+});
+
+test("a photo in a format OpenAI does not take is sent as JPEG", async () => {
+  const tiff = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#456" } }).tiff().toBuffer();
+  assert.match(await openaiImageUrl(tiff, "image/tiff"), /^data:image\/jpeg;base64,/);
+  assert.match(await openaiImageUrl("AAAA", "image/png"), /^data:image\/png;base64,AAAA$/);
+});
+
+test("OpenAI's answer is validated, and refusals and cut-off answers raise the Gemini path's errors", () => {
+  assert.deepEqual(readOpenAiAnswer(openaiText('{"verdict":"PASS"}'), Answer), { verdict: "PASS" });
+  const refusal = { status: "completed", output: [{ type: "message", content: [{ type: "refusal", refusal: "No." }] }] };
+  assert.throws(() => readOpenAiAnswer(refusal, Answer), { code: "GEMINI_BLOCKED_RESPONSE" });
+  assert.throws(() => readOpenAiAnswer({ status: "incomplete", incomplete_details: { reason: "content_filter" }, output: [] }, Answer), { code: "GEMINI_BLOCKED_RESPONSE" });
+  assert.throws(() => readOpenAiAnswer({ status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output: [] }, Answer), { code: "GEMINI_INCOMPLETE_RESPONSE" });
+  assert.throws(() => readOpenAiAnswer(openaiText(""), Answer), { code: "GEMINI_INVALID_RESPONSE" });
+  assert.throws(() => readOpenAiAnswer(openaiText("not json"), Answer), { code: "GEMINI_INVALID_RESPONSE" });
+  assert.throws(() => readOpenAiAnswer(openaiText('{"verdict":"MAYBE"}'), Answer));
+});
+
+test("OpenAI API errors map to the same codes, so the worker retries and gives up the same way", () => {
+  assert.deepEqual([openaiHttpError(apiError(429)).code, openaiHttpError(apiError(429)).retryable], ["RATE_LIMIT_EXCEEDED", true]);
+  assert.deepEqual([openaiHttpError(apiError(401)).code, openaiHttpError(apiError(401)).retryable], ["GEMINI_AUTH_ERROR", false]);
+  assert.deepEqual([openaiHttpError(apiError(503)).code, openaiHttpError(apiError(503)).retryable], ["GEMINI_SERVER_ERROR", true]);
+  assert.deepEqual([openaiHttpError(apiError(400)).code, openaiHttpError(apiError(400)).retryable], ["GEMINI_REQUEST_ERROR", false]);
+  assert.equal(openaiHttpError(new Error("socket hang up")).code, "GEMINI_NETWORK_ERROR");
+  assert.equal(openaiHttpError(Object.assign(new Error("t"), { name: "AbortError" })).code, "GEMINI_TIMEOUT");
+});
+
+test("one OpenAI grading step: a busy service is retried, then the validated answer is returned", async () => {
+  const client = fakeOpenAi([apiError(429, { "retry-after": "0" }), openaiText('{"verdict":"FAIL"}')]);
+  const answer = await requestOpenAiStructured({
+    model: OPENAI_MODEL_ID, systemInstruction: "x", input: [], jsonSchema: ANSWER_SCHEMA, validator: Answer,
+    maxOutputTokens: 6000, thinkingBudget: 4096, limits: { maxRetries: 2 }, client,
+  });
+  assert.deepEqual(answer, { verdict: "FAIL" });
+  assert.equal(client.calls.length, 2);
+  assert.equal(client.calls[0].options.maxRetries, 0, "the SDK never retries on its own");
+});
+
+test("a rejected OpenAI key is not retried", async () => {
+  const client = fakeOpenAi([apiError(401), openaiText('{"verdict":"PASS"}')]);
+  await assert.rejects(requestOpenAiStructured({
+    model: OPENAI_MODEL_ID, systemInstruction: "x", input: [], jsonSchema: ANSWER_SCHEMA, validator: Answer,
+    maxOutputTokens: 6000, limits: { maxRetries: 2 }, client,
+  }), { code: "GEMINI_AUTH_ERROR" });
+  assert.equal(client.calls.length, 1);
+});
+
+test("evaluateImage sends the photo to OpenAI when GPT-6 Luna is chosen", async () => {
+  const photo = await sharp({ create: { width: 64, height: 96, channels: 3, background: "#888" } }).jpeg().toBuffer();
+  const saved = process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  try {
+    await assert.rejects(evaluateImage(photo, "image/jpeg", "MALE", undefined, { aiModel: OPENAI_MODEL_ID }), /OPENAI_API_KEY is not configured/);
+    await assert.rejects(evaluateImage(photo, "image/jpeg", "FEMALE", undefined, { aiModel: OPENAI_MODEL_ID }), /OPENAI_API_KEY is not configured/);
+  } finally {
+    if (saved !== undefined) process.env.OPENAI_API_KEY = saved;
+  }
 });

@@ -21,7 +21,7 @@ async function startWorkers() {
     startMailWorker(db),
     startFormPeopleWorker(db),
   ];
-  console.log("FacultyTrack workers started.");
+  console.log("NxtTrack workers started.");
 
   let stopping = false;
   const stop = async (signal) => {

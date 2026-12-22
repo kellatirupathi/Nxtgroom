@@ -3,7 +3,7 @@ import multer from "multer";
 import { rateLimit } from "express-rate-limit";
 import { formResponseEvent } from "../services/webhookEvents.js";
 import { asyncRoute, createDocument } from "../utils.js";
-import { requireSuperAdmin } from "../middleware/auth.js";
+import { boaCollegeOf, requirePage } from "../services/pageAccess.js";
 import { getPhotoUrl, isPhotoStorageConfigured } from "../services/photoStorage.js";
 import { isValidDateKey, localDateKey } from "../services/instructorReports.js";
 import { wakeFormPeopleWorker } from "../services/formPeopleWorker.js";
@@ -278,15 +278,17 @@ publicFormRouter.post(
 
 formAdminRouter.get(
   "/form-links",
-  requireSuperAdmin,
+  requirePage("institutes", "form-responses"),
   asyncRoute(async (req, res) => {
-    return res.json(await ensureFormLinks(req.app.locals.db));
+    const own = boaCollegeOf(req);
+    const links = await ensureFormLinks(req.app.locals.db);
+    return res.json(own ? links.filter((link) => String(link.college_id) === own) : links);
   })
 );
 
 formAdminRouter.get(
   "/form-responses",
-  requireSuperAdmin,
+  requirePage("form-responses"),
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
     const from = typeof req.query.from === "string" ? req.query.from : "";
@@ -296,7 +298,9 @@ formAdminRouter.get(
     }
     if (from && to && from > to) return res.status(422).json({ detail: "from must be on or before to" });
     const expiresIn = req.query.export === "1" ? EXPORT_LINK_SECONDS : 3600;
-    const [rows, names] = await Promise.all([listFormResponses(db, { from, to }), activeCollegeNames(db)]);
+    const own = boaCollegeOf(req);
+    const [listed, names] = await Promise.all([listFormResponses(db, { from, to }), activeCollegeNames(db)]);
+    const rows = own ? listed.filter((row) => String(row.college_id) === own) : listed;
     const serialized = await Promise.all(rows.map((row) => serializeFormResponse(row, {
       collegeName: names.get(String(row.college_id)) ?? row.college_name ?? "",
       expiresIn,
@@ -309,7 +313,7 @@ const IMPORT_FIELDS = ["date", "status", "university", "picture", "submitted_by"
 
 formAdminRouter.post(
   "/form-responses/import",
-  requireSuperAdmin,
+  requirePage("form-responses"),
   asyncRoute(async (req, res) => {
     const rows = req.body?.rows;
     if (!Array.isArray(rows) || rows.length === 0) {
@@ -329,6 +333,7 @@ formAdminRouter.post(
     const result = await importFormResponses(req.app.locals.db, cleaned, {
       today: localDateKey(new Date()),
       importedBy: req.currentUser?.email || null,
+      onlyCollegeId: boaCollegeOf(req),
     });
     return res.json(result);
   })

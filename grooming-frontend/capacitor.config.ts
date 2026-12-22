@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'in.nxtwave.facultytrack',
-  appName: 'FacultyTrack',
+  appName: 'NxtTrack',
   webDir: 'android-shell',
   server: {
     androidScheme: 'https',

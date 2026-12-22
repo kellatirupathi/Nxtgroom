@@ -12,7 +12,7 @@ interface FormReminderDialogProps {
 }
 
 /**
- * Institutes › ⋮ › Mail: whether this institute's contacts get the 6:30 pm
+ * Institutes › ⋯ › Mail: whether this institute's contacts get the 6:30 pm
  * email when its daily grooming-photo form has not been sent, and on which days.
  */
 export default function FormReminderDialog({ college, onClose, onSaved }: FormReminderDialogProps) {
@@ -145,7 +145,7 @@ export default function FormReminderDialog({ college, onClose, onSaved }: FormRe
               </ul>
             ) : (
               <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                No contacts yet. Add them with ⋮ › Edit, or no email can be sent.
+                No contacts yet. Add them with ⋯ › Edit, or no email can be sent.
               </p>
             )}
           </div>

@@ -60,7 +60,7 @@ test('Form Responses is its own admin page, in the sidebar below Users and not i
   assert.equal(tabForPath('/settings/responses'), 'form-responses', 'the old address still opens it');
   const app = source('App.tsx');
   assert.match(app, /const ADMIN_TABS = new Set\(\[[^\]]*'form-responses'[^\]]*\]\)/);
-  assert.match(app, /viewTab === 'form-responses' && isElevatedRole\(session\.role\)/);
+  assert.match(app, /viewTab === 'form-responses' && canOpen\('form-responses'\)/);
   const sidebar = source('components/Sidebar.tsx');
   const nav = sidebar.slice(sidebar.indexOf('<nav'), sidebar.indexOf('</nav>'));
   assert.ok(nav.indexOf("navigate('form-responses')") > nav.indexOf("navigate('boa-management')"), 'listed after Users');
@@ -169,20 +169,23 @@ test('pages: at most seven page buttons, with gaps', async () => {
   assert.deepEqual(pageSlots(19, 20), [1, 'gap-start', 16, 17, 18, 19, 20]);
 });
 
-test('Settings is opened from the profile menu, not the sidebar list', () => {
+test('Settings is opened from the profile menu in the top bar, not the sidebar list', () => {
   const sidebar = source('components/Sidebar.tsx');
   const nav = sidebar.slice(sidebar.indexOf('<nav'), sidebar.indexOf('</nav>'));
   assert.ok(!nav.includes("navigate('settings')"), 'the main list has no Settings entry');
-  const menu = sidebar.slice(sidebar.indexOf('role="menu"'));
-  assert.match(menu, /isElevatedRole\(role\) && canOpen\('settings'\) && \(/);
+  assert.ok(!sidebar.includes('role="menu"'), 'the profile menu moved out of the sidebar');
+  const topBar = source('components/TopBar.tsx');
+  const menu = topBar.slice(topBar.indexOf('<div role="menu"'));
+  assert.match(menu, /\{canOpen\('settings'\) && \(/);
   assert.match(menu, /navigate\('settings'\)/);
 });
 
 test('the public form is shown before sign-in and admin screens use the compact size', () => {
   const app = source('App.tsx');
   assert.ok(app.indexOf('if (publicForm)') < app.indexOf('if (!session.token)'), 'no sign-in is needed for the form');
-  assert.match(app, /root\.classList\.toggle\('compact-ui', shellShown && activeTab !== 'overview'\)/);
-  assert.match(source('index.css'), /html\.compact-ui \{\s*font-size: clamp\(13px, calc\(0\.52vw \+ 5px\), 16px\);/);
+  assert.match(app, /root\.classList\.toggle\('compact-ui', shellShown\)/, 'every page, Attendance too, so the sidebar keeps one width');
+  assert.match(source('components/AttendanceScreen.tsx'), /root\.classList\.toggle\('camera-full-screen', fullScreen\.active\)/, 'the full-screen camera keeps the normal size');
+  assert.match(source('index.css'), /html\.compact-ui:not\(\.camera-full-screen\) \{\s*font-size: clamp\(13px, calc\(0\.52vw \+ 5px\), 16px\);/);
 });
 
 test('the calendar shows whole weeks from Monday, with the edges from the next and previous months', () => {
@@ -202,7 +205,7 @@ test('the calendar shows whole weeks from Monday, with the edges from the next a
 test('the form has no logo or password note, its own calendar, and the picture question from the start', () => {
   const page = source('components/PublicFormPage.tsx');
   assert.ok(!page.includes('/logo.png'), 'no logo at the top');
-  assert.ok(!page.includes('>FacultyTrack<'), 'no FacultyTrack name at the top');
+  assert.ok(!page.includes('>NxtTrack<'), 'no NxtTrack name at the top');
   assert.ok(!page.includes('Never submit passwords'), 'no password note');
   assert.ok(!page.includes('type="date"'), 'not the browser date box');
   assert.match(page, /<FormDatePicker/);

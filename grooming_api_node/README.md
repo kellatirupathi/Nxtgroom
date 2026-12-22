@@ -1,4 +1,4 @@
-# FacultyTrack API
+# NxtTrack API
 
 Production Node.js 24 and Express API for instructor attendance, Gemini vision
 evaluation, and Amazon SES check-in/checkout notifications.

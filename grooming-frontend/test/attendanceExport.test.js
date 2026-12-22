@@ -76,7 +76,7 @@ test('the header is search, then Filters (phones only), then Export - and the co
   const table = read('src/components/DailyAttendanceTable.tsx');
   const search = table.indexOf('aria-label="Search attendance records"');
   const filters = table.indexOf('setFiltersOpen(true)');
-  const exportButton = table.indexOf('downloadAttendanceCsv(filteredRecords, range)');
+  const exportButton = table.indexOf('onClick={() => setExportOpen(true)}');
   assert.ok(search > 0 && search < filters && filters < exportButton, 'order must be search, Filters, Export');
   assert.doesNotMatch(table, /sm:rounded-md lg:hidden \$\{/, 'the Filters button shows on every screen, beside the column filters');
   assert.match(table, /case 'date':[\s\S]*?<DateRangeFilter /, 'the Date column header holds the date filter');

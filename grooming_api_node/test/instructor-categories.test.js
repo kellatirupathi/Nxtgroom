@@ -137,8 +137,8 @@ test("an instructor's category is optional, and blank clears it", () => {
 
 test("Settings serves the category list and its add, rename and delete", async () => {
   const admin = await readFile(new URL("../src/routes/adminRoutes.js", import.meta.url), "utf8");
-  assert.match(admin, /adminRouter\.get\(\s*"\/settings\/config\/categories",\s*requireSuperAdmin,/);
-  assert.match(admin, /adminRouter\.post\(\s*"\/settings\/config\/categories",\s*requireSuperAdmin,/);
-  assert.match(admin, /adminRouter\.put\(\s*"\/settings\/config\/categories\/:name",\s*requireSuperAdmin,/);
-  assert.match(admin, /adminRouter\.delete\(\s*"\/settings\/config\/categories\/:name",\s*requireSuperAdmin,/);
+  assert.match(admin, /adminRouter\.get\(\s*"\/settings\/config\/categories",\s*requirePage\("settings", "instructors"\),/);
+  assert.match(admin, /adminRouter\.post\(\s*"\/settings\/config\/categories",\s*requirePage\("settings"\),/);
+  assert.match(admin, /adminRouter\.put\(\s*"\/settings\/config\/categories\/:name",\s*requirePage\("settings"\),/);
+  assert.match(admin, /adminRouter\.delete\(\s*"\/settings\/config\/categories\/:name",\s*requirePage\("settings"\),/);
 });

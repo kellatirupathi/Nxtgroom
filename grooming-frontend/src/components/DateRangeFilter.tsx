@@ -16,11 +16,13 @@ interface DateRangeFilterProps {
   range: DateRange;
   today: string;
   onChange: (preset: DatePreset, range: DateRange) => void;
+  /** Fill the row, with the arrow at the right end (the right-side Filters panel). */
+  fullWidth?: boolean;
 }
 
 const PANEL_WIDTH = 256;
 
-export default function DateRangeFilter({ preset, range, today, onChange }: DateRangeFilterProps) {
+export default function DateRangeFilter({ preset, range, today, onChange, fullWidth = false }: DateRangeFilterProps) {
   const [open, setOpen] = useState(false);
   const [panelView, setPanelView] = useState<'menu' | 'custom'>('menu');
   const [draft, setDraft] = useState<DateRange>(range);
@@ -92,11 +94,11 @@ export default function DateRangeFilter({ preset, range, today, onChange }: Date
         onClick={togglePanel}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-50 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+        className={`flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-50 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${fullWidth ? 'w-full' : ''}`}
       >
         <CalendarDays size={15} className="text-slate-400" aria-hidden="true" />
         {describeRange(preset, range)}
-        <ChevronDown size={14} className="text-slate-400" aria-hidden="true" />
+        <ChevronDown size={14} className={`text-slate-400 ${fullWidth ? 'ml-auto' : ''}`} aria-hidden="true" />
       </button>
 
       {open && createPortal(

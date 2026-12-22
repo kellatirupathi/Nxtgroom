@@ -1,6 +1,7 @@
-import { ChartColumnBig, ChevronRight, ClipboardList, Headset, KeyRound, LifeBuoy, LogOut, Settings, ShieldAlert, User, Users, Webhook } from 'lucide-react';
+import { Bell, BookOpen, ChartColumnBig, ChevronRight, ClipboardList, Headset, KeyRound, LifeBuoy, LogOut, Settings, ShieldAlert, User, Users, Webhook } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { isElevatedRole, type Role } from '../types';
+import { openHelp } from '../lib/help';
 
 interface MorePageProps {
   role: Role | null;
@@ -81,7 +82,15 @@ export default function MorePage({ role, email, navigate, canOpen = () => true, 
     { key: 'webhooks', label: 'Webhooks', icon: Webhook, tone: 'bg-slate-100 text-slate-700', onSelect: () => navigate('webhooks') },
   ] satisfies MenuRow[]).filter((row) => canOpen(row.key));
 
+  const help: MenuRow[] = [
+    ...(role === 'BOA' && canOpen('help-desk')
+      ? [{ key: 'help-desk', label: 'Help Desk', icon: LifeBuoy, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('help-desk') }]
+      : []),
+    { key: 'manuals', label: 'Manuals and setup guides', icon: BookOpen, tone: 'bg-indigo-50 text-indigo-700', onSelect: openHelp },
+  ];
+
   const account: MenuRow[] = [
+    { key: 'notifications', label: 'Notifications', icon: Bell, tone: 'bg-slate-100 text-slate-600', onSelect: () => navigate('notifications') },
     { key: 'password', label: 'Change password', icon: KeyRound, tone: 'bg-slate-100 text-slate-600', onSelect: onOpenChangePassword },
   ];
 
@@ -110,21 +119,16 @@ export default function MorePage({ role, email, navigate, canOpen = () => true, 
       </button>
 
       {elevated && manage.length > 0 && <MenuGroup title="Manage" rows={manage} />}
-      {role === 'BOA' && canOpen('help-desk') && (
-        <MenuGroup
-          title="Help"
-          rows={[{ key: 'help-desk', label: 'Help Desk', icon: LifeBuoy, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('help-desk') }]}
-        />
-      )}
+      <MenuGroup title="Help" rows={help} />
       {developers.length > 0 && <MenuGroup title="Developers" rows={developers} />}
 
       <section aria-label="Account">
         <h2 className="mx-1 mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Account</h2>
         <ul className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          {account.map((row) => {
+          {account.map((row, index) => {
             const Icon = row.icon;
             return (
-              <li key={row.key}>
+              <li key={row.key} className={index === 0 ? '' : 'border-t border-slate-100'}>
                 <button
                   type="button"
                   onClick={row.onSelect}
@@ -154,7 +158,7 @@ export default function MorePage({ role, email, navigate, canOpen = () => true, 
         </ul>
       </section>
 
-      <p className="pt-2 text-center text-xs text-slate-500">FacultyTrack</p>
+      <p className="pt-2 text-center text-xs text-slate-500">NxtTrack</p>
     </section>
   );
 }

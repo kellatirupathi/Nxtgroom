@@ -9,11 +9,15 @@ const AI_PATH = '/api/v2/settings/ai';
 /**
  * Settings -> Config -> AI model: the model that grades every check-in and check-out photo. A model whose API key is
  * not on the server cannot be chosen. Gemini 2.5 Flash-Lite is the default.
+ *
+ * Picking a model only marks it; Save sends it to the server and Cancel goes back to the saved model.
  */
 export default function AiModelSettings() {
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // The model picked but not saved yet; null while the saved model is shown.
+  const [draft, setDraft] = useState<AiModelId | null>(null);
   const toast = useToast();
 
   useEffect(() => {
@@ -31,20 +35,22 @@ export default function AiModelSettings() {
     return () => { disposed = true; };
   }, [toast]);
 
-  const choose = async (model: AiModelId) => {
-    if (!settings || model === settings.model) return;
-    const previous = settings;
-    setSettings({ ...settings, model });
+  const choose = (model: AiModelId) => setDraft(model === settings?.model ? null : model);
+  const cancel = () => setDraft(null);
+
+  const save = async () => {
+    if (!settings || !draft || draft === settings.model) return;
+    const model = draft;
     setSaving(true);
     try {
       const saved = await apiJson<AiSettings>(AI_PATH, { method: 'PUT', body: { model } });
       setSettings(saved);
+      setDraft(null);
       const label = saved.models.find((option) => option.id === saved.model)?.label ?? model;
       toast.success(`${label} now grades the photos`, {
         detail: 'New check-ins, check-outs and Re-analyse use it from now on. Reports already made are not changed.',
       });
     } catch (error) {
-      setSettings(previous);
       toast.error('Could not change the AI model', {
         detail: error instanceof Error ? error.message : String(error),
       });
@@ -53,6 +59,9 @@ export default function AiModelSettings() {
     }
   };
 
+  const picked = draft ?? settings?.model;
+  const unsaved = Boolean(settings && draft && draft !== settings.model);
+  const pickedLabel = settings?.models.find((option) => option.id === picked)?.label;
   const chosen = settings?.models.find((option) => option.id === settings.model);
   const inUse = settings?.models.find((option) => option.id === settings.active_model);
 
@@ -74,7 +83,7 @@ export default function AiModelSettings() {
         {settings && (
           <div role="radiogroup" aria-label="AI model" className="mt-3 flex flex-col gap-2">
             {settings.models.map((option) => {
-              const selected = option.id === settings.model;
+              const selected = option.id === picked;
               return (
                 <label
                   key={option.id}
@@ -88,7 +97,7 @@ export default function AiModelSettings() {
                     value={option.id}
                     checked={selected}
                     disabled={saving || !option.configured}
-                    onChange={() => void choose(option.id)}
+                    onChange={() => choose(option.id)}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
                   />
                   <span className="min-w-0">
@@ -108,6 +117,21 @@ export default function AiModelSettings() {
                 </label>
               );
             })}
+          </div>
+        )}
+        {settings && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <p className="text-sm text-slate-500" aria-live="polite">
+              {unsaved ? `Not saved yet: press Save to grade photos with ${pickedLabel}.` : 'Pick a model, then press Save.'}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={cancel} disabled={!unsaved || saving} className="btn-secondary">
+                Cancel
+              </button>
+              <button type="button" onClick={() => void save()} disabled={!unsaved || saving} className="btn-primary">
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
           </div>
         )}
         {settings && chosen && inUse && chosen.id !== inUse.id && (

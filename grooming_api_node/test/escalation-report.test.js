@@ -187,7 +187,7 @@ test("a range across weeks reads each week whole and lists only the failed days 
 
 test("the page is served to administrators only, under the Dashboard", async () => {
   const source = await readFile(new URL("../src/routes/dashboardRoutes.js", import.meta.url), "utf8");
-  assert.match(source, /dashboardRouter\.get\(\s*"\/escalations",\s*requireSuperAdmin,/);
+  assert.match(source, /dashboardRouter\.get\(\s*"\/escalations",\s*requirePage\("escalations"\),/);
   assert.match(source, /escalationReport\(req\.app\.locals\.db, \{ week, from, to, collegeId \}\)/);
   assert.match(source, /const \{ week, from, to, college_id: rawCollege \} = req\.query;/);
 });

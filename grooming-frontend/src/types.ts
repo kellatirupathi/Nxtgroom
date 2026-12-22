@@ -178,6 +178,8 @@ export interface CurrentUser {
   face_identification?: boolean;
   // The pages this account may open (the super admin can switch pages off).
   pages?: string[];
+  // What it may not do on them ("<page>:<action>").
+  denied_actions?: string[];
 }
 
 export interface UserPermissions {
@@ -197,6 +199,18 @@ export interface PageAccess {
   allowed: boolean;
   // Developer pages: off until the super admin turns them on.
   opt_in?: boolean;
+  // The group the page is listed under (Overview, Attendance, Manage…).
+  section?: string;
+  // What the account may do on the page besides opening it.
+  actions?: PageActionAccess[];
+}
+
+export type PageActionKey = 'add' | 'edit' | 'delete' | 'export' | 'more';
+
+export interface PageActionAccess {
+  key: PageActionKey;
+  description: string;
+  allowed: boolean;
 }
 
 export interface AccessSettings {
@@ -208,13 +222,13 @@ export interface ConfigSettings {
   allow_move_while_checked_in: boolean;
 }
 
-export type AiModelId = 'gemini-2.5-flash-lite' | 'claude-haiku-5-5';
+export type AiModelId = 'gemini-2.5-flash-lite' | 'claude-haiku-5-5' | 'gpt-6-luna';
 
 export interface AiModelOption {
   id: AiModelId;
   label: string;
   company: string;
-  provider: 'gemini' | 'claude';
+  provider: 'gemini' | 'claude' | 'openai';
   secret: string;
   configured: boolean;
 }

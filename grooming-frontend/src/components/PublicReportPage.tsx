@@ -181,7 +181,7 @@ export default function PublicReportPage({ token, kind, date, half }: PublicRepo
         <header className="mb-6 flex items-center gap-3">
           <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
           <div className="min-w-0">
-            <p className="text-sm font-extrabold text-slate-800">FacultyTrack</p>
+            <p className="text-sm font-extrabold text-slate-800">NxtTrack</p>
             <p className="text-[11px] font-medium uppercase tracking-widest text-slate-400">
               Appearance report
             </p>

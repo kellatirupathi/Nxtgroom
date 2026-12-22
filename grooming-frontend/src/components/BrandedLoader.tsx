@@ -15,7 +15,7 @@ export default function BrandedLoader({ label = 'Loading' }: { label?: string })
           />
         </div>
 
-        <h1 className="mt-5 text-xl font-extrabold tracking-tight text-slate-800">FacultyTrack</h1>
+        <h1 className="mt-5 text-xl font-extrabold tracking-tight text-slate-800">NxtTrack</h1>
         <div className="mt-6 h-1 w-40 overflow-hidden rounded-full bg-slate-200">
           <div className="h-full w-1/3 rounded-full bg-indigo-500 loader-sweep" />
         </div>

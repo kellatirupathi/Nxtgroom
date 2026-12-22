@@ -5,10 +5,14 @@ import { DynamoDocumentDatabase } from "../src/docdb/database.js";
 import { MemoryDynamoDriver } from "../src/docdb/driver.js";
 import { allTableDefinitions } from "../src/docdb/schema.js";
 import { adminRouter } from "../src/routes/adminRoutes.js";
+import { instructorRouter } from "../src/routes/instructorRoutes.js";
 import {
+  actionForRequest,
   allowedPages,
+  deniedActionsOf,
   hiddenPagesOf,
   pageForRequest,
+  readActionChanges,
   readPageChanges,
   requirePageAccess,
 } from "../src/services/pageAccess.js";
@@ -49,16 +53,22 @@ test("each page's own calls are recognised, and shared lookups stay open", () =>
 
 test("pages are on until switched off, and at least one must stay on", () => {
   const boa = { role: "BOA", hidden_pages: ["help-desk", "dashboard", 7] };
-  assert.deepEqual(hiddenPagesOf(boa), ["help-desk", "api-keys", "webhooks"], "pages of another role and junk are ignored; developer pages start off");
+  assert.deepEqual(
+    hiddenPagesOf(boa),
+    ["dashboard", "escalations", "institutes", "instructors", "users", "form-responses", "help-desk", "settings", "api-keys", "webhooks"],
+    "junk is ignored; the admin pages and developer pages start off for a BOA",
+  );
   assert.deepEqual(allowedPages(boa), ["attendance", "daily-records"]);
   assert.deepEqual(allowedPages({ role: "SUPER_ADMIN", hidden_pages: ["settings"] }).includes("settings"), true);
 
   assert.deepEqual(readPageChanges(boa, { "help-desk": true, attendance: false }), { hidden: ["attendance"], granted: [] });
   assert.deepEqual(readPageChanges(boa, { "api-keys": true }), { hidden: ["help-desk"], granted: ["api-keys"] });
   assert.deepEqual(allowedPages({ ...boa, granted_pages: ["webhooks"] }), ["attendance", "daily-records", "webhooks"]);
+  assert.deepEqual(allowedPages({ ...boa, granted_pages: ["instructors"] }), ["attendance", "daily-records", "instructors"], "an admin page given to a BOA");
+  assert.deepEqual(readPageChanges(boa, { "form-responses": true }), { hidden: ["help-desk"], granted: ["form-responses"] });
   assert.match(readPageChanges({ role: "BOA", granted_pages: ["api-keys"] }, { attendance: false, "daily-records": false, "help-desk": false }).error, /at least one page/, "a developer page alone is not enough");
   assert.match(readPageChanges(boa, { attendance: false, "daily-records": false }).error, /at least one page/);
-  assert.match(readPageChanges(boa, { settings: false }).error, /Unknown pages/);
+  assert.match(readPageChanges(boa, { support: false }).error, /Unknown pages/, "Support is the admins' side of Help Desk");
   assert.match(readPageChanges(boa, { attendance: "no" }).error, /true or false/);
   assert.match(readPageChanges(boa, ["attendance"]).error, /must be an object/);
 });
@@ -82,9 +92,10 @@ async function serve(db) {
   app.use("/api/v2", async (req, res, next) => {
     const account = await db.collection("users").findOne({ email: ACCOUNTS[req.get("x-test-user")]?.email });
     if (!account) return res.status(401).json({ detail: "signed out" });
-    req.currentUser = { email: account.email, role: account.role, collegeId: account.role === "BOA" ? "c1" : null, hiddenPages: account.hidden_pages || [] };
+    req.currentUser = { email: account.email, role: account.role, collegeId: account.role === "BOA" ? "c1" : null, hiddenPages: account.hidden_pages || [], grantedPages: account.granted_pages || [], deniedActions: account.denied_actions || [], referenceId: account.reference_id };
     return next();
   }, requirePageAccess, adminRouter);
+  app.use("/api/v2/instructors", instructorRouter);
   app.use("/api/v2/attendance/check-in", (req, res) => res.json({ reached: true }));
   app.use((error, _req, res, _next) => res.status(500).json({ detail: error.message }));
   const server = await new Promise((resolve) => {
@@ -109,7 +120,27 @@ test("the super admin switches pages per account, and switched-off pages are ref
     let res = await call("/api/v2/users/u-boa/permissions", { user: "root" });
     assert.equal(res.status, 200);
     assert.equal(res.body.pages_editable, true);
-    assert.deepEqual(res.body.pages.map((page) => [page.key, page.allowed]), [["attendance", true], ["daily-records", true], ["help-desk", true], ["api-keys", false], ["webhooks", false]]);
+    assert.deepEqual(res.body.pages.map((page) => [page.key, page.allowed]), [
+      ["dashboard", false], ["escalations", false], ["attendance", true], ["daily-records", true],
+      ["institutes", false], ["instructors", false], ["users", false], ["form-responses", false],
+      ["help-desk", true], ["settings", false], ["api-keys", false], ["webhooks", false],
+    ]);
+    // The admin pages are listed for a BOA too, off until given, with every action.
+    assert.deepEqual(res.body.pages.find((page) => page.key === "instructors"), {
+      key: "instructors",
+      label: "Instructors",
+      section: "Manage",
+      allowed: false,
+      opt_in: true,
+      actions: [
+        { key: "add", description: "Add instructors", allowed: true },
+        { key: "edit", description: "Edit instructors, gender and face photos", allowed: true },
+        { key: "delete", description: "Delete instructors and face photos", allowed: true },
+        { key: "export", description: "Download instructors", allowed: true },
+        { key: "more", description: "Import instructors from a sheet or file", allowed: true },
+      ],
+    });
+    assert.equal(res.body.pages.some((page) => page.key === "support"), false, "Support is the admins' side of Help Desk");
 
     // An admin can see a BOA's permissions but not change their pages, and cannot see another admin's.
     res = await call("/api/v2/users/u-boa/permissions", { user: "admin" });
@@ -122,7 +153,13 @@ test("the super admin switches pages per account, and switched-off pages are ref
     // The super admin turns the BOA's attendance page off.
     res = await call("/api/v2/users/u-boa/permissions", { user: "root", method: "PUT", json: { pages: { attendance: false } } });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.pages.find((page) => page.key === "attendance"), { key: "attendance", label: "Attendance", allowed: false });
+    assert.deepEqual(res.body.pages.find((page) => page.key === "attendance"), {
+      key: "attendance",
+      label: "Attendance",
+      section: "Attendance",
+      allowed: false,
+      actions: [{ key: "add", description: "Check instructors in and out", allowed: true }],
+    });
     assert.deepEqual((await db.collection("users").findOne({ _id: "u-boa" })).hidden_pages, ["attendance"]);
     res = await call("/api/v2/attendance/check-in", { user: "boa", method: "POST", json: {} });
     assert.equal(res.status, 403);
@@ -159,6 +196,169 @@ test("the super admin switches pages per account, and switched-off pages are ref
     // A request with nothing to change is refused.
     res = await call("/api/v2/users/u-boa/permissions", { user: "root", method: "PUT", json: {} });
     assert.equal(res.status, 422);
+  } finally {
+    await close();
+  }
+});
+
+test("each call's page action is recognised; reads and re-analysis are not actions", () => {
+  const cases = [
+    ["POST", "/api/v2/colleges", "ADMIN", "institutes:add"],
+    ["PUT", "/api/v2/colleges/c1", "ADMIN", "institutes:edit"],
+    ["PUT", "/api/v2/colleges/c1/form-reminder", "ADMIN", "institutes:edit"],
+    ["DELETE", "/api/v2/colleges/c1", "ADMIN", "institutes:delete"],
+    ["POST", "/api/v2/settings/institute-sync", "ADMIN", "institutes:edit"],
+    ["POST", "/api/v2/instructors", "ADMIN", "instructors:add"],
+    ["PUT", "/api/v2/instructors/i1", "ADMIN", "instructors:edit"],
+    ["PATCH", "/api/v2/instructors/i1/gender", "ADMIN", "instructors:edit"],
+    ["POST", "/api/v2/instructors/i1/face", "ADMIN", "instructors:edit"],
+    ["DELETE", "/api/v2/instructors/i1/face", "ADMIN", "instructors:delete"],
+    ["DELETE", "/api/v2/instructors/i1", "ADMIN", "instructors:delete"],
+    ["POST", "/api/v2/instructors/import/preview", "ADMIN", "instructors:more"],
+    ["POST", "/api/v2/settings/instructor-sync", "ADMIN", "instructors:more"],
+    ["POST", "/api/v2/boas", "ADMIN", "users:add"],
+    ["PUT", "/api/v2/admins/a1", "ADMIN", "users:edit"],
+    ["POST", "/api/v2/boas/b1/password", "ADMIN", "users:edit"],
+    ["DELETE", "/api/v2/boas/b1", "ADMIN", "users:delete"],
+    ["POST", "/api/v2/form-responses/import", "ADMIN", "form-responses:more"],
+    ["POST", "/api/v2/support/tickets/t1/messages", "ADMIN", "support:add"],
+    ["PATCH", "/api/v2/support/tickets/t1/status", "ADMIN", "support:edit"],
+    ["POST", "/api/v2/support/tickets", "BOA", "help-desk:add"],
+    ["PUT", "/api/v2/support/settings", "ADMIN", "settings:edit"],
+    ["PUT", "/api/v2/settings/holidays", "ADMIN", "settings:edit"],
+    ["POST", "/api/v2/attendance/check-in", "BOA", "attendance:add"],
+    ["POST", "/api/v2/attendance/a1/checkout-photo", "BOA", "attendance:add"],
+    ["POST", "/api/v2/attendance/bulk-delete", "ADMIN", "daily-records:delete"],
+    ["DELETE", "/api/v2/attendance/a1", "ADMIN", "daily-records:delete"],
+    ["DELETE", "/api/v2/attendance/a1/check-out", "ADMIN", "daily-records:delete"],
+    ["POST", "/api/v2/developer/keys", "BOA", "api-keys:add"],
+    ["DELETE", "/api/v2/developer/keys/k1", "BOA", "api-keys:delete"],
+    ["POST", "/api/v2/developer/webhooks/w1/test", "ADMIN", "webhooks:more"],
+    ["PATCH", "/api/v2/developer/webhooks/w1", "ADMIN", "webhooks:edit"],
+    ["GET", "/api/v2/colleges", "ADMIN", null],
+    ["GET", "/api/v2/boas", "ADMIN", null],
+    ["POST", "/api/v2/attendance/a1/reanalyse", "ADMIN", null],
+    ["POST", "/api/v2/auth/logout", "BOA", null],
+  ];
+  for (const [method, url, role, expected] of cases) {
+    const found = actionForRequest(method, url, role);
+    assert.equal(found ? `${found.page}:${found.action}` : null, expected, `${method} ${url}`);
+  }
+});
+
+test("actions are on until switched off, only the role's own count, and a BOA's record deletion is its delete setting", () => {
+  const admin = { role: "ADMIN", denied_actions: ["institutes:delete", "help-desk:add", "made:up"] };
+  assert.deepEqual(deniedActionsOf(admin), ["institutes:delete"]);
+  assert.deepEqual(deniedActionsOf({ role: "SUPER_ADMIN", denied_actions: ["institutes:delete"] }), []);
+
+  let read = readActionChanges(admin, { "institutes:delete": true, "instructors:more": false });
+  assert.deepEqual(read, { denied: ["instructors:more"], canDeleteRecords: undefined });
+  assert.match(readActionChanges(admin, { "institutes:fly": false }).error, /Unknown actions/);
+  assert.match(readActionChanges(admin, { "institutes:add": "no" }).error, /true or false/);
+
+  read = readActionChanges({ role: "BOA" }, { "daily-records:delete": false, "daily-records:export": false });
+  assert.deepEqual(read, { denied: ["daily-records:export"], canDeleteRecords: false });
+});
+
+test("the super admin switches actions per account, and switched-off actions are refused", async () => {
+  const db = memoryDatabase();
+  for (const account of Object.values(ACCOUNTS)) await db.collection("users").insertOne({ ...account, created_at: new Date() });
+  const { call, close } = await serve(db);
+  try {
+    let res = await call("/api/v2/users/u-admin/permissions", { user: "root" });
+    const institutes = res.body.pages.find((page) => page.key === "institutes");
+    assert.equal(institutes.section, "Manage");
+    assert.deepEqual(institutes.actions.map((action) => [action.key, action.allowed]), [["add", true], ["edit", true], ["delete", true], ["export", true]]);
+
+    // Only the super admin changes actions.
+    res = await call("/api/v2/users/u-boa/permissions", { user: "admin", method: "PUT", json: { actions: { "daily-records:export": false } } });
+    assert.equal(res.status, 403);
+
+    res = await call("/api/v2/users/u-admin/permissions", { user: "root", method: "PUT", json: { actions: { "institutes:delete": false, "settings:edit": false } } });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.pages.find((page) => page.key === "institutes").actions.find((action) => action.key === "delete").allowed, false);
+    assert.deepEqual((await db.collection("users").findOne({ _id: "u-admin" })).denied_actions, ["institutes:delete", "settings:edit"]);
+
+    // The page still opens; only the switched-off action is refused.
+    res = await call("/api/v2/colleges/c1", { user: "admin", method: "DELETE" });
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, "action_off");
+    assert.match(res.body.detail, /delete institutes/);
+    res = await call("/api/v2/settings/holidays", { user: "admin" });
+    assert.notEqual(res.status, 403, "reading settings stays open");
+    res = await call("/api/v2/settings/holidays", { user: "admin", method: "POST", json: {} });
+    assert.equal(res.status, 403);
+    res = await call("/api/v2/colleges/c1", { user: "root", method: "DELETE" });
+    assert.notEqual(res.body.code, "action_off", "the super admin can do everything");
+
+    // A BOA's Delete under Daily Records is their delete setting.
+    res = await call("/api/v2/users/u-boa/permissions", { user: "root", method: "PUT", json: { actions: { "daily-records:delete": true } } });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.can_delete_records, true);
+    assert.equal(res.body.pages.find((page) => page.key === "daily-records").actions.find((action) => action.key === "delete").allowed, true);
+    assert.equal((await db.collection("users").findOne({ _id: "u-boa" })).can_delete_records, true);
+
+    // Turning every action back on removes the setting.
+    res = await call("/api/v2/users/u-admin/permissions", { user: "root", method: "PUT", json: { actions: { "institutes:delete": true, "settings:edit": true } } });
+    assert.equal(res.status, 200);
+    assert.equal((await db.collection("users").findOne({ _id: "u-admin" })).denied_actions, undefined);
+  } finally {
+    await close();
+  }
+});
+
+test("a BOA given admin pages reaches only their own institute", async () => {
+  const db = memoryDatabase();
+  for (const account of Object.values(ACCOUNTS)) await db.collection("users").insertOne({ ...account, created_at: new Date() });
+  await db.collection("users").insertOne({ _id: "u-boa2", email: "boa@other.edu", role: "BOA", reference_id: "b2", created_at: new Date() });
+  await db.collection("users").insertOne({ _id: "u-boa3", email: "boa2@aurora.edu", role: "BOA", reference_id: "b3", created_at: new Date() });
+  await db.collection("colleges").insertOne({ _id: "c1", name: "Aurora", location: "Hyderabad", deleted_at: null });
+  await db.collection("colleges").insertOne({ _id: "c2", name: "Other", location: "Pune", deleted_at: null });
+  await db.collection("boas").insertOne({ _id: "b1", name: "Aurora BOA", employee_id: "E1", college_id: "c1", deleted_at: null });
+  await db.collection("boas").insertOne({ _id: "b2", name: "Other BOA", employee_id: "E2", college_id: "c2", deleted_at: null });
+  await db.collection("boas").insertOne({ _id: "b3", name: "Aurora BOA two", employee_id: "E3", college_id: "c1", deleted_at: null });
+  await db.collection("instructors").insertOne({ _id: "i2", name: "Other teacher", college_id: "c2", deleted_at: null });
+  const { call, close } = await serve(db);
+  try {
+    // Not given yet: refused.
+    let res = await call("/api/v2/boas", { user: "boa" });
+    assert.equal(res.status, 403);
+
+    res = await call("/api/v2/users/u-boa/permissions", { user: "root", method: "PUT", json: { pages: { users: true, institutes: true, instructors: true } } });
+    assert.equal(res.status, 200);
+    assert.deepEqual((await db.collection("users").findOne({ _id: "u-boa" })).granted_pages, ["institutes", "instructors", "users"]);
+
+    // Users: only their institute's BOAs, never another institute's, never deleting themselves.
+    res = await call("/api/v2/boas", { user: "boa" });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.map((row) => String(row._id)).sort(), ["b1", "b3"]);
+    res = await call("/api/v2/boas", { user: "boa", method: "POST", json: { name: "New", employee_id: "E9", email: "new@x.edu", college_id: "c2" } });
+    assert.equal(res.status, 403);
+    res = await call("/api/v2/boas/b2", { user: "boa", method: "DELETE" });
+    assert.equal(res.status, 403);
+    res = await call("/api/v2/boas/b1", { user: "boa", method: "DELETE" });
+    assert.equal(res.status, 403, "not their own account");
+    res = await call("/api/v2/boas/b2/password", { user: "boa", method: "POST", json: { new_password: "a-long-new-password" } });
+    assert.equal(res.status, 403);
+
+    // Institutes: only their own, and never adding or deleting one.
+    res = await call("/api/v2/colleges/c2", { user: "boa", method: "PUT", json: { name: "Taken", location: "Pune" } });
+    assert.equal(res.status, 403);
+    res = await call("/api/v2/colleges", { user: "boa", method: "POST", json: { name: "New", location: "Goa" } });
+    assert.equal(res.status, 403);
+    res = await call("/api/v2/colleges/c1", { user: "boa", method: "DELETE" });
+    assert.equal(res.status, 403);
+
+    // Instructors: another institute's are out of reach.
+    res = await call("/api/v2/instructors/i2", { user: "boa", method: "DELETE" });
+    assert.equal(res.status, 403);
+    assert.match(res.body.detail, /your own institute/);
+
+    // Settings were not given, and the super admin's own pages stay theirs.
+    res = await call("/api/v2/settings/holidays", { user: "boa" });
+    assert.equal(res.status, 403);
+    res = await call("/api/v2/users/u-boa/permissions", { user: "boa" });
+    assert.equal(res.status, 403);
   } finally {
     await close();
   }

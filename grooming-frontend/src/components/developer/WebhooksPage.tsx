@@ -103,7 +103,7 @@ function WebhookDialog({ catalog, webhook, onClose, onSaved }: {
           <div>
             <label htmlFor={urlId} className="field-label">Address that receives the events</label>
             <input id={urlId} type="url" inputMode="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://erp.example.com/facultytrack/events" className={`field-input font-mono text-sm ${errors.url ? 'border-rose-400' : ''}`} />
-            {errors.url ? <p className="field-error">{errors.url}</p> : <p className="field-hint">FacultyTrack sends a signed POST with JSON here. It must answer with a 2xx status within 10 seconds.</p>}
+            {errors.url ? <p className="field-error">{errors.url}</p> : <p className="field-hint">NxtTrack sends a signed POST with JSON here. It must answer with a 2xx status within 10 seconds.</p>}
           </div>
           <fieldset>
             <legend className="field-label">Events</legend>
@@ -246,7 +246,7 @@ function SignatureGuide() {
         code={`import crypto from "node:crypto";
 
 // rawBody: the request body exactly as received (a string or Buffer).
-export function verifyFacultyTrack(rawBody, header, secret) {
+export function verifyNxtTrack(rawBody, header, secret) {
   const parts = Object.fromEntries(header.split(",").map((part) => part.split("=")));
   const age = Math.abs(Date.now() / 1000 - Number(parts.t));
   if (!parts.t || !parts.v1 || age > 300) return false;
@@ -264,7 +264,7 @@ export function verifyFacultyTrack(rawBody, header, secret) {
   );
 }
 
-// Webhooks (Developers): FacultyTrack tells other systems when something happens.
+// Webhooks (Developers): NxtTrack tells other systems when something happens.
 export default function WebhooksPage({ role }: { role: Role | null }) {
   const toast = useToast();
   const isRoot = role === 'SUPER_ADMIN';
@@ -313,7 +313,7 @@ export default function WebhooksPage({ role }: { role: Role | null }) {
       <DeveloperHeader
         icon={<WebhookIcon size={22} className="text-indigo-600" aria-hidden="true" />}
         title="Webhooks"
-        description="FacultyTrack tells another system the moment something happens, such as a check-in, a finished grooming check or a new ticket, by sending it a signed message."
+        description="NxtTrack tells another system the moment something happens, such as a check-in, a finished grooming check or a new ticket, by sending it a signed message."
         actions={(
           <>
             <button type="button" className="btn-secondary" onClick={() => setShowGuide((value) => !value)}>
@@ -444,7 +444,7 @@ export default function WebhooksPage({ role }: { role: Role | null }) {
 
       {secret && (
         <SecretDialog title={secret.title} secret={secret.secret} onClose={() => setSecret(null)}>
-          <p className="text-sm text-slate-600">Your system uses it to check that each event really came from FacultyTrack. See Receiving events.</p>
+          <p className="text-sm text-slate-600">Your system uses it to check that each event really came from NxtTrack. See Receiving events.</p>
         </SecretDialog>
       )}
 

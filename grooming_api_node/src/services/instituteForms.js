@@ -576,7 +576,8 @@ export function buildImportedResponse(row, { collegesByName, today, importedBy =
   };
 }
 
-export async function importFormResponses(db, rows, { today, importedBy = null, now = new Date() }) {
+// `onlyCollegeId`: a BOA's import, which may only add their own institute's responses.
+export async function importFormResponses(db, rows, { today, importedBy = null, now = new Date(), onlyCollegeId = null }) {
   const colleges = await db.collection("colleges").find(ACTIVE).limit(1000).toArray();
   const collegesByName = new Map();
   for (const college of colleges) {
@@ -590,6 +591,10 @@ export async function importFormResponses(db, rows, { today, importedBy = null, 
     const built = buildImportedResponse(row, { collegesByName, today, importedBy, now });
     if (built.error) {
       skipped.push({ row: rowNumber, reason: built.error });
+      continue;
+    }
+    if (onlyCollegeId && String(built.doc.college_id) !== onlyCollegeId) {
+      skipped.push({ row: rowNumber, reason: "Only your own institute's responses can be imported." });
       continue;
     }
     try {

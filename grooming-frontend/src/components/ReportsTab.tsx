@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, FileChartColumn, X } from 'lucide-react';
 import { apiFetch } from '../api';
 import { saveCsvFile } from '../attendanceExport';
-import { dayReportApiPath, dayReportCsv, dayReportFileName, type DayReportResponse } from '../lib/dayReport';
+import { DAY_REPORT_COLUMNS, dayReportApiPath, dayReportCsv, dayReportNameFromUrl, type DayReportResponse } from '../lib/dayReport';
+import ExportDialog, { type ExportChoice } from './ExportDialog';
 import DailyReportSettings from './DailyReportSettings';
 import { useToast } from './useToast';
 import { currentIndiaMonth, monthLabel, shiftMonth } from '../lib/reportMonths';
 import { closeChildPath, currentPathWith, openChildPath, readQueryParam, writeQueryParams } from '../routes';
 import { useLocation } from '../lib/useLocation';
+import { canDo } from '../lib/pageAccess';
 
 const DAYS_PATH = '/api/v2/settings/daily-report/days';
 const REFRESH_MS = 60_000;
@@ -71,7 +73,7 @@ function ReportLink({ url, label, onCopy, onExport, exporting }: ReportLinkProps
       >
         <Copy size={14} aria-hidden="true" />
       </button>
-      <button
+      {canDo('settings', 'export') && <button
         type="button"
         onClick={() => onExport(url)}
         disabled={exporting}
@@ -81,7 +83,7 @@ function ReportLink({ url, label, onCopy, onExport, exporting }: ReportLinkProps
       >
         <Download size={14} aria-hidden="true" />
         {exporting ? 'Exporting…' : 'Export'}
-      </button>
+      </button>}
     </div>
   );
 }
@@ -334,24 +336,22 @@ export default function ReportsTab() {
     }
   };
 
-  const exportReport = async (url: string) => {
+  // The Export pop-up opens at once with the columns; the report is fetched when Export is pressed.
+  const [exportUrl, setExportUrl] = useState<string | null>(null);
+  const exportReport = async (url: string, { fileName, columns }: ExportChoice) => {
     const path = dayReportApiPath(url);
-    if (!path) return;
+    if (!path) throw new Error('This report link is not recognised.');
     setExportingUrl(url);
     try {
       const report = await apiFetch<DayReportResponse>(path, { auth: false });
-      await saveCsvFile(dayReportFileName(report.date_label, report.institute), dayReportCsv(report.rows));
-    } catch (exportError) {
-      toast.error('Could not export the report', {
-        detail: exportError instanceof Error ? exportError.message : String(exportError),
-      });
+      await saveCsvFile(`${fileName}.csv`, dayReportCsv(report.rows, columns));
     } finally {
       setExportingUrl(null);
     }
   };
 
   const onCopy = (url: string) => void copyLink(url);
-  const onExport = (url: string) => void exportReport(url);
+  const onExport = (url: string) => setExportUrl(url);
 
   const totals = days.reduce(
     (sum, day) => ({
@@ -489,6 +489,16 @@ export default function ReportsTab() {
           exportingUrl={exportingUrl}
         />
       )}
+
+      <ExportDialog
+        open={exportUrl !== null}
+        title="Export report"
+        defaultName={exportUrl ? dayReportNameFromUrl(exportUrl) : 'daily-report'}
+        columns={DAY_REPORT_COLUMNS}
+        note="Every instructor in this report."
+        onClose={() => setExportUrl(null)}
+        onExport={(choice) => exportReport(exportUrl as string, choice)}
+      />
 
       <DailyReportSettings />
     </section>

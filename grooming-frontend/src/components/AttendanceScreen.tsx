@@ -126,6 +126,14 @@ export default function AttendanceScreen({ onExit }: AttendanceScreenProps) {
   const fullScreen = useAttendanceFullScreen();
   const [confirmingExit, setConfirmingExit] = useState(false);
 
+  // The full-screen camera covers the menus, so it can use the normal text size
+  // (see .compact-ui in index.css) without the sidebar changing width.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('camera-full-screen', fullScreen.active);
+    return () => root.classList.remove('camera-full-screen');
+  }, [fullScreen.active]);
+
   const startFullScreen = () => {
     setConfirmingExit(false);
     fullScreen.enter();

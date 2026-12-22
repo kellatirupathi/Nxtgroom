@@ -8,7 +8,7 @@ To change a diagram: edit its source here, re-render it to `<name>.svg` (Mermaid
 ```mermaid
 flowchart LR
     I(["👩‍🏫 Instructor"]) -->|stands in front of| K["📱 Campus kiosk<br/>(tablet app)"]
-    K -->|photo + location| S["⚙️ FacultyTrack<br/>server"]
+    K -->|photo + location| S["⚙️ NxtTrack<br/>server"]
     S -->|who is this?| F["🧑 Face match<br/>AWS Rekognition"]
     S -->|is the grooming OK?| G["🤖 Gemini AI"]
     S -->|stores photo| R[("🗂️ Photo storage<br/>Cloudflare R2")]

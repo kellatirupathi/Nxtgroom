@@ -126,7 +126,7 @@ function allow(resource, action) {
     if (!keyHasScope(req.apiKey, resource, action)) {
       return fail(res, 403, "insufficient_scope", `This key does not have ${action} permission on ${resource}.`, { required: `${resource}:${action}` });
     }
-    const refusal = await ownerRefusal(req.app.locals.db, req.owner, resource, action);
+    const refusal = await ownerRefusal(req.app.locals.db, req.owner, resource, action, req.method);
     if (refusal) return fail(res, 403, "owner_not_allowed", refusal);
     return next();
   });

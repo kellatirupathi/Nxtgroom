@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ColumnHeader, { EMPTY_RANGE, inRange, rangeActive, RangeFilter, TextFilter, type NumberRange } from './ColumnHeader';
-import { textMatches } from '../lib/tableSort';
+import { nextColumnSort, textMatches, type ColumnSort } from '../lib/tableSort';
 import {
   ArrowUpDown,
   ChartColumnBig,
@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../api';
 import type { FormLink } from '../lib/instituteForm';
-import { instituteCsv, instituteExportFileName } from '../lib/instituteExport';
+import { INSTITUTE_EXPORT_COLUMNS, instituteCsv, instituteExportFileName } from '../lib/instituteExport';
+import ExportDialog from './ExportDialog';
 import { saveCsvFile } from '../attendanceExport';
 import DateRangeFilter from './DateRangeFilter';
 import InstituteFormDialog from './InstituteFormDialog';
@@ -23,6 +24,7 @@ import FormReminderDialog from './FormReminderDialog';
 import RowActionsMenu from './RowActionsMenu';
 import { PagingBar } from './TablePagination';
 import { usePagination } from '../lib/pagination';
+import { canDo } from '../lib/pageAccess';
 import type { College, CollegeContact } from '../types';
 import {
   datePresetFromQuery,
@@ -34,6 +36,7 @@ import {
 } from '../attendanceFilters';
 import {
   DASHBOARD_REFRESH_MS,
+  DEFAULT_INSTITUTE_SORT,
   formatCount,
   formatPercent,
   instituteSortFromQuery,
@@ -190,6 +193,7 @@ export default function InstituteAnalytics() {
   const [colleges, setColleges] = useState<Map<string, College>>(() => new Map());
   const [editing, setEditing] = useState<College | null>(null);
   const [mailFor, setMailFor] = useState<College | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const hasResult = useRef(false);
 
   useEffect(() => {
@@ -208,8 +212,8 @@ export default function InstituteAnalytics() {
   const rowActions = (collegeId: string) => {
     const college = colleges.get(collegeId);
     return [
-      { key: 'edit', label: 'Edit', icon: 'edit' as const, disabled: !college, onSelect: () => { if (college) setEditing(college); } },
-      { key: 'mail', label: 'Mail', icon: 'mail' as const, disabled: !college, onSelect: () => { if (college) setMailFor(college); } },
+      { key: 'edit', label: 'Edit', icon: 'edit' as const, disabled: !college || !canDo('institutes', 'edit'), onSelect: () => { if (college) setEditing(college); } },
+      { key: 'mail', label: 'Mail', icon: 'mail' as const, disabled: !college || !canDo('institutes', 'edit'), onSelect: () => { if (college) setMailFor(college); } },
     ];
   };
 
@@ -333,17 +337,17 @@ export default function InstituteAnalytics() {
     };
   };
   // The rows on screen, after the column filters and sort.
-  const exportInstitutes = () => {
-    const from = preset === 'all_time' ? '' : range.from;
-    const to = preset === 'all_time' ? '' : range.to;
-    void saveCsvFile(instituteExportFileName(from, to), instituteCsv(tableRows, formLinks, window.location.origin));
-  };
+  const exportInstitutes = () => setExportOpen(true);
+  const exportName = preset === 'all_time'
+    ? instituteExportFileName('', '')
+    : instituteExportFileName(range.from, range.to);
+  // Top to bottom, then bottom to top, then back to the starting order (Present %, lowest first).
   const toggle = (key: InstituteSortKey) => {
-    setSort((current) => (
-      current.key === key
-        ? { key, direction: current.direction === 1 ? -1 : 1 }
-        : { key, direction: key === 'name' || key === 'present_percent' || key === 'compliance_percent' || key === 'enrolled_percent' ? 1 : -1 }
-    ));
+    setSort((current) => {
+      const asColumn = (value: InstituteSort): ColumnSort => ({ key: value.key, direction: value.direction === 1 ? 'asc' : 'desc' });
+      const next = nextColumnSort(asColumn(current), key, asColumn(DEFAULT_INSTITUTE_SORT));
+      return { key: next.key as InstituteSortKey, direction: next.direction === 'asc' ? 1 : -1 };
+    });
   };
 
   return (
@@ -383,7 +387,7 @@ export default function InstituteAnalytics() {
           )}
           {/* Left to right: the period, Add Institute, Export. */}
           <DateRangeFilter preset={preset} range={range} today={localDateValue()} onChange={changeRange} />
-          <button
+          {canDo('institutes', 'add') && <button
             type="button"
             onClick={() => setAdding(true)}
             aria-label="Add institute"
@@ -392,8 +396,8 @@ export default function InstituteAnalytics() {
           >
             <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
             <span className="hidden sm:inline">Add Institute</span>
-          </button>
-          <button
+          </button>}
+          {canDo('institutes', 'export') && <button
             type="button"
             onClick={exportInstitutes}
             disabled={!result || tableRows.length === 0}
@@ -403,9 +407,19 @@ export default function InstituteAnalytics() {
           >
             <Download size={16} aria-hidden="true" />
             <span className="hidden sm:inline">Export</span>
-          </button>
+          </button>}
         </div>
       </div>
+
+      <ExportDialog
+        open={exportOpen}
+        title="Export institutes"
+        defaultName={exportName.replace(/\.csv$/, '')}
+        columns={INSTITUTE_EXPORT_COLUMNS}
+        note={`${tableRows.length.toLocaleString('en-IN')} institute${tableRows.length === 1 ? '' : 's'}, as the table shows them.`}
+        onClose={() => setExportOpen(false)}
+        onExport={({ fileName, columns }) => saveCsvFile(`${fileName}.csv`, instituteCsv(tableRows, formLinks, window.location.origin, columns))}
+      />
 
       <InstituteFormDialog
         open={adding}

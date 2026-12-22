@@ -61,7 +61,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
           <div className="min-w-0">
-            <p className="text-base font-bold leading-tight text-slate-900">FacultyTrack Support</p>
+            <p className="text-base font-bold leading-tight text-slate-900">NxtTrack Support</p>
             <p className="text-xs text-slate-500">NxtWave help desk for institutes</p>
           </div>
         </div>
@@ -312,7 +312,7 @@ export default function PublicSupportPage({ route: initial }: { route: PublicSup
   }, []);
 
   useEffect(() => {
-    document.title = route.view === 'form' ? 'Raise a support ticket · FacultyTrack' : 'Support ticket · FacultyTrack';
+    document.title = route.view === 'form' ? 'Raise a support ticket · NxtTrack' : 'Support ticket · NxtTrack';
   }, [route]);
 
   return (

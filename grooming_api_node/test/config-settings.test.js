@@ -96,6 +96,6 @@ test("editing and importing read the switch; Settings serves and saves it", asyn
   assert.match(routes, /req\.validatedBody,\s*withTransaction,\s*\{ allowMoveWhileCheckedIn \}/);
   assert.match(routes, /updateInstructor: \(database, instructorId, fields\) => updateInstructorGuarded\(\s*database,\s*instructorId,\s*fields,\s*withTransaction,\s*\{ allowMoveWhileCheckedIn \},\s*\)/);
   const admin = await readFile(new URL("../src/routes/adminRoutes.js", import.meta.url), "utf8");
-  assert.match(admin, /adminRouter\.get\(\s*"\/settings\/config",\s*requireSuperAdmin,/);
-  assert.match(admin, /adminRouter\.put\(\s*"\/settings\/config",\s*requireSuperAdmin,/);
+  assert.match(admin, /adminRouter\.get\(\s*"\/settings\/config",\s*requirePage\("settings"\),/);
+  assert.match(admin, /adminRouter\.put\(\s*"\/settings\/config",\s*requirePage\("settings"\),/);
 });

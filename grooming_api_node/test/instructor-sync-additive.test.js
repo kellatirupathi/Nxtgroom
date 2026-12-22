@@ -66,7 +66,7 @@ test("changed values are written, and new people are inserted", async () => {
   assert.equal(updateOne.update.$set.instructor_category, "TECH");
 });
 
-test("fields FacultyTrack owns are set only when the record is created", async () => {
+test("fields NxtTrack owns are set only when the record is created", async () => {
   const db = recordingDb();
   await saveInstructorRoster(db, roster);
   const [{ updateOne }] = db.operations();

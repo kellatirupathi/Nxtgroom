@@ -27,7 +27,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     return (
       <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="max-w-md rounded-md border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <h1 className="text-xl font-extrabold text-slate-800">FacultyTrack could not load</h1>
+          <h1 className="text-xl font-extrabold text-slate-800">NxtTrack could not load</h1>
           <p className="mt-3 text-sm text-slate-500">Refresh the page to recover. If this continues, contact your administrator.</p>
           <button
             type="button"

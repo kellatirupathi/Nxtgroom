@@ -1,5 +1,5 @@
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse";
-const USER_AGENT = "FacultyTrack/1.0 (instructor attendance; niat_instructors_mentors@nxtwave.in)";
+const USER_AGENT = "NxtTrack/1.0 (instructor attendance; niat_instructors_mentors@nxtwave.in)";
 const REQUEST_TIMEOUT_MS = 8000;
 const MIN_INTERVAL_MS = 1100;
 

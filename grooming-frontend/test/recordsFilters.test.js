@@ -99,6 +99,6 @@ test('Daily Records starts from the saved filters, saves every change, and offer
   assert.match(table, /aria-label="Clear filters"/);
   const filters = table.indexOf('setFiltersOpen(true)');
   const clear = table.indexOf('aria-label="Clear filters"');
-  const exportButton = table.indexOf('downloadAttendanceCsv(filteredRecords, range)');
+  const exportButton = table.indexOf('onClick={() => setExportOpen(true)}');
   assert.ok(filters < clear && clear < exportButton, 'Filters, then Clear, then Export');
 });

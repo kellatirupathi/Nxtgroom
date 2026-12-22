@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NxtTrack User Manual</title>
+<style>
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: #222;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 20px 60px;
+  }
+  h1 { font-size: 30px; margin-bottom: 4px; }
+  h2 {
+    font-size: 24px;
+    margin-top: 48px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #ccc;
+  }
+  h3 { font-size: 19px; margin-top: 28px; }
+  h4 { font-size: 16px; margin-top: 20px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+    font-size: 15px;
+  }
+  th, td {
+    border: 1px solid #bbb;
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f0f0f0; }
+  td:first-child { width: 22%; font-weight: bold; }
+  .note {
+    background: #f6f6f6;
+    border-left: 4px solid #888;
+    padding: 10px 14px;
+    margin: 14px 0;
+  }
+  .important {
+    background: #fff4f4;
+    border-left: 4px solid #c33;
+    padding: 10px 14px;
+    margin: 14px 0;
+  }
+  .muted { color: #666; }
+  .pass { color: #176b2c; font-weight: bold; }
+  .fail { color: #b00020; font-weight: bold; }
+  .na { color: #555; font-weight: bold; }
+  code { background: #f0f0f0; padding: 1px 5px; }
+  .toc { columns: 2; }
+  .toc li { margin-bottom: 4px; }
+  @media (max-width: 640px) { .toc { columns: 1; } }
+  a { color: #1a4fa0; }
+</style>
+</head>
+<body>
+
+<h1>NxtTrack User Manual</h1>
+<p class="muted">Instructor attendance and grooming checks for NxtWave institutes &middot; Updated 19 December 2026</p>
+
+<p>This manual explains how NxtTrack works, step by step, for everyone who uses it: administrators, BOAs at the institutes, and instructors. It also lists every grooming rule the system checks for men and for women, in plain words.</p>
+
+<h2 id="contents">Contents</h2>
+<ol class="toc">
+  <li><a href="#about">What NxtTrack does</a></li>
+  <li><a href="#roles">Who uses it</a></li>
+  <li><a href="#signin">Signing in</a></li>
+  <li><a href="#attendance">Taking attendance</a></li>
+  <li><a href="#photo">How to take a good photo</a></li>
+  <li><a href="#grading">How the grooming check works</a></li>
+  <li><a href="#men">Men's grooming standards</a></li>
+  <li><a href="#women">Women's grooming standards</a></li>
+  <li><a href="#blazer">Blazer or suit</a></li>
+  <li><a href="#emails">Emails, reports and escalations</a></li>
+  <li><a href="#records">Daily Records</a></li>
+  <li><a href="#dashboard">Dashboard, Institutes and Escalations</a></li>
+  <li><a href="#instructors">Managing instructors</a></li>
+  <li><a href="#users">Managing users</a></li>
+  <li><a href="#form">Institute daily photo form</a></li>
+  <li><a href="#settings">Settings</a></li>
+  <li><a href="#faq">Common questions</a></li>
+  <li><a href="#glossary">Words used in this manual</a></li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="about">1. What NxtTrack does</h2>
+
+<p>NxtTrack records when each instructor arrives and leaves, and checks that they meet the NxtWave Grooming Standards. A normal day looks like this:</p>
+<ol>
+  <li>The instructor stands in front of the attendance tablet at the institute.</li>
+  <li>The tablet takes a full-length photo automatically when the person is fully in view.</li>
+  <li>The system recognises the instructor by their face and records a <strong>check-in</strong> (the first photo of the day) or a <strong>check-out</strong> (a later photo).</li>
+  <li>An AI reviews the photo against the grooming rules in this manual and marks each rule as Pass, Fail or Not assessed.</li>
+  <li>The instructor receives an email with their report. Administrators see the results in Daily Records, the Dashboard and the daily reports.</li>
+</ol>
+
+<p>NxtTrack works in a web browser on a computer, tablet or phone, and as an Android app (named <em>NxtTrack</em>) that opens the same website.</p>
+
+<!-- ============================================================ -->
+<h2 id="roles">2. Who uses it</h2>
+
+<table>
+  <tr><th>Role</th><th>What they can do</th></tr>
+  <tr>
+    <td>Super Admin</td>
+    <td>Everything. Also the only role that can create and manage other administrator accounts and read the Audit log.</td>
+  </tr>
+  <tr>
+    <td>Admin</td>
+    <td>Sees every institute. Uses the Dashboard, Institutes, Instructors, Users, Form Responses and Settings. Can re-analyse a report (when switched on) and delete records.</td>
+  </tr>
+  <tr>
+    <td>BOA</td>
+    <td>Works at one institute. Runs the attendance tablet and sees Daily Records for that institute only. Can delete records only if an admin has allowed it.</td>
+  </tr>
+  <tr>
+    <td>Instructor</td>
+    <td>Does not sign in. Has their photo taken at the tablet and receives report emails with links to view their own reports.</td>
+  </tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="signin">3. Signing in</h2>
+
+<ol>
+  <li>Open the NxtTrack website or the Android app.</li>
+  <li>Enter your email and password and press <strong>Sign in</strong>. Where it is offered, you can instead use <strong>Sign in with Google</strong> with your work account.</li>
+  <li>If you forgot your password, choose <strong>Forgot password</strong>, enter your email, and follow the link sent to you.</li>
+  <li>To change your password later, open the account menu (bottom of the sidebar, or <strong>More</strong> on a phone) and choose <strong>Change password</strong>.</li>
+</ol>
+
+<div class="note">Too many wrong passwords in a short time will block further tries for about 15 minutes.</div>
+
+<!-- ============================================================ -->
+<h2 id="attendance">4. Taking attendance</h2>
+
+<h3>4.1 Opening the attendance camera</h3>
+<ol>
+  <li>Sign in on the institute tablet as the BOA (or an admin).</li>
+  <li>Choose <strong>Attendance</strong> in the menu. The camera opens.</li>
+  <li>Choose <strong>One person</strong> or <strong>Group</strong> at the top of the screen.</li>
+  <li>Use the full-screen button to hide the menus while instructors are using it. Use the flip button to switch between the front and back camera.</li>
+</ol>
+
+<h3>4.2 One person</h3>
+<ol>
+  <li>The instructor stands in front of the tablet so their whole body, head to feet, is in the picture.</li>
+  <li>The tablet waits until the person is fully in view and standing still, then takes the photo by itself. No button needs to be pressed.</li>
+  <li>The screen shows the result in a few seconds, for example <em>"Priya checked in"</em>.</li>
+</ol>
+
+<h3>4.3 Group</h3>
+<p>Several instructors can stand together and be recorded in one photo (up to 6 people by default). Each person who is recognised gets their own check-in or check-out, and their own grooming report.</p>
+
+<h3>4.4 How the system decides check-in or check-out</h3>
+<table>
+  <tr><th>Situation</th><th>What happens</th></tr>
+  <tr><td>First photo of the day</td><td>A <strong>check-in</strong> is recorded.</td></tr>
+  <tr><td>Checked in before 12:00 noon</td><td>Check-out opens at <strong>12:00 noon</strong>. A photo before that shows "Already checked in. Check-out opens at 12:00 pm" and nothing is recorded.</td></tr>
+  <tr><td>Checked in after 12:00 noon</td><td>Check-out opens <strong>5 minutes</strong> after the check-in.</td></tr>
+  <tr><td>Photo after check-out opens</td><td>A <strong>check-out</strong> is recorded and the check-out photo is also graded.</td></tr>
+  <tr><td>Already checked out today</td><td>"Already checked out today". Nothing is recorded.</td></tr>
+  <tr><td>Face not recognised</td><td>"Not recognised". Nothing is recorded. Try again, or ask an admin to add better reference photos for the instructor.</td></tr>
+  <tr><td>Never checked out</td><td>Early the next day the record is marked <strong>Not checked out</strong>.</td></tr>
+</table>
+
+<p>Each instructor has <strong>one attendance record per day</strong>.</p>
+
+<h3>4.5 Identification modes</h3>
+<p>An admin chooses, for all institutes or for one institute, how instructors are identified:</p>
+<ul>
+  <li><strong>Face recognition</strong> (the default): the tablet recognises the person by their face.</li>
+  <li><strong>Pick from a list</strong>: the BOA selects the instructor's name from a list before the photo.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="photo">5. How to take a good photo</h2>
+
+<p>Most "Fail" or "Not assessed" results caused by the photo itself can be avoided:</p>
+<ul>
+  <li>Stand so your <strong>whole body, head to feet</strong>, is in the picture.</li>
+  <li><strong>Face the camera</strong> and stand still for a moment.</li>
+  <li>Make sure your <strong>ID card</strong> can be seen on your chest.</li>
+  <li>Make sure your <strong>waist</strong> can be seen (men: so the shirt tuck can be checked). Do not hold a bag or file in front of you.</li>
+  <li>Stand in <strong>good, even light</strong>. Avoid strong light behind you.</li>
+  <li>Only one person in front of the camera in One person mode.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="grading">6. How the grooming check works</h2>
+
+<h3>6.1 Step by step</h3>
+<ol>
+  <li>The system looks up the instructor's <strong>gender</strong> on their record. This decides which set of rules applies. If no gender is set, the photo is <strong>not assessed</strong>; an admin must set it.</li>
+  <li>The AI works out the <strong>type of outfit</strong>:
+    <ul>
+      <li>Men: <em>formal shirt and trousers</em> or <em>kurta with payjama</em>.</li>
+      <li>Women: <em>saree</em>, <em>kurti with dupatta</em>, <em>abaya</em>, or <em>shirt and trousers</em>.</li>
+    </ul>
+  </li>
+  <li>It checks every rule for that outfit in five groups: <strong>ID card, Grooming, Attire, Accessories, Footwear</strong>.</li>
+  <li>For each rule it writes what it saw and gives a result.</li>
+  <li>The overall result is worked out from all the rules.</li>
+</ol>
+
+<h3>6.2 Result for each rule</h3>
+<table>
+  <tr><th>Result</th><th>Meaning</th></tr>
+  <tr><td class="pass">PASS</td><td>The rule is met.</td></tr>
+  <tr><td class="fail">FAIL</td><td>The rule is not met. The report says what was seen and gives a tip to fix it.</td></tr>
+  <tr><td class="na">N/A</td><td>Not assessed, because that part of the body cannot be seen clearly in the photo.</td></tr>
+</table>
+
+<h3>6.3 Overall result</h3>
+<table>
+  <tr><th>Overall result</th><th>When</th></tr>
+  <tr><td class="pass">COMPLIANT</td><td>No rule failed.</td></tr>
+  <tr><td class="fail">NON-COMPLIANT</td><td>At least one rule failed.</td></tr>
+  <tr><td class="na">UNASSESSED</td><td>Nothing could be checked: no person is visible, the outfit could not be identified, every rule was N/A, or the instructor has no gender recorded. Retake the photo (or set the gender).</td></tr>
+</table>
+
+<h3>6.4 Rules that are only recorded</h3>
+<p>Some items are optional. The report mentions them, but they <strong>never</strong> make the result fail: <strong>Belt</strong>, <strong>Watch</strong>, <strong>Prayer cap</strong> (men in kurta), <strong>Head scarf</strong> (women in abaya), and <strong>Blazer / Suit</strong>.</p>
+
+<h3>6.5 Rules applied to everyone</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>ID Card Present</td>
+    <td>An ID card or badge can be seen on the person, however it hangs: turned, flipped, angled, small or blurred all pass.</td>
+    <td>The chest and upper body are clearly visible and no ID card is worn. The text on the card is never read or judged.</td>
+  </tr>
+  <tr>
+    <td>Headwear</td>
+    <td>Head uncovered, or covered only by a religious covering: prayer cap (topi, kufi), turban, patka, hijab or head scarf.</td>
+    <td>Baseball or sports cap, beanie or woollen cap, sun hat, fedora or any hat, a hoodie's hood worn up, a bandana worn on the head.</td>
+  </tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="men">7. Men's grooming standards</h2>
+
+<p>Two outfits are accepted for men:</p>
+<ul>
+  <li><strong>Formal</strong>: a formal full-sleeve shirt with formal trousers (a blazer is optional).</li>
+  <li><strong>Kurta</strong>: a long kurta with payjama or formal trousers.</li>
+</ul>
+
+<h3>7.1 ID card</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr><td>ID Card Present</td><td>ID card visible on the person.</td><td>Upper body clearly visible with no ID card.</td></tr>
+</table>
+
+<h3>7.2 Grooming (formal outfit only)</h3>
+<p class="muted">These five checks are skipped when a kurta is worn.</p>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Hair Neatness</td>
+    <td>Clean, combed, controlled hair. Side parts, tapers, short back-and-sides and crew cuts are fine. Short or curly hair with an even outline is neat.</td>
+    <td>Messy, uncombed, shaggy or over-spiked hair; tufts sticking out; hair that looks "just out of bed". Hair colour is never judged.</td>
+  </tr>
+  <tr>
+    <td>Hair Position</td>
+    <td>Hair set back or up, with the <strong>whole forehead clear</strong> from the hairline down to the eyebrows.</td>
+    <td>Any fringe, strands or curls resting on the forehead, eyebrows or eyes, even if neatly styled.</td>
+  </tr>
+  <tr>
+    <td>Hair Length</td>
+    <td>Hair ends above the shirt collar.</td>
+    <td>Hair falls past the shirt collar.</td>
+  </tr>
+  <tr>
+    <td>Facial Hair</td>
+    <td>Clean shave; light even stubble; a short, close-cropped beard of even length; or a longer beard with a clearly shaped cheek line and neckline.</td>
+    <td>Untrimmed, bushy or grown-out beard; uneven length; straggly long hairs; patchy, unkempt growth; growth well down the neck.</td>
+  </tr>
+  <tr>
+    <td>Moustache</td>
+    <td>Clean-shaven upper lip, or a moustache trimmed above the lip line so the lip edge is fully visible.</td>
+    <td>Moustache growing over the lip line, long or bushy enough to hide the lip, or straggly at the lower edge.</td>
+  </tr>
+</table>
+
+<h3>7.3 Attire: formal shirt and trousers</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Attire Type</td>
+    <td>Formal full-sleeve shirt with formal trousers. A blazer or suit jacket of any colour over it is fine.</td>
+    <td>T-shirt, polo, jeans, casual combinations, informal jackets.</td>
+  </tr>
+  <tr>
+    <td>Shirt Type</td>
+    <td>Formal collared <strong>full-sleeve</strong> shirt in a plain, solid, professional colour.</td>
+    <td>T-shirt, polo, casual shirt, loud prints, novelty designs, bold checks or stripes, <strong>half-sleeve or short-sleeve shirts</strong>.</td>
+  </tr>
+  <tr>
+    <td>Shirt Fit</td>
+    <td>Normal fit with ordinary folds.</td>
+    <td>Pulling at the buttons, very tight, clearly too loose, or heavy bunching.</td>
+  </tr>
+  <tr>
+    <td>Shirt Condition</td>
+    <td>Clean and pressed. A few creases from sitting are fine.</td>
+    <td>Shirt broadly crushed or unpressed; stains, tears, or a dirty collar or cuff.</td>
+  </tr>
+  <tr>
+    <td>Shirt Collar / Tuck</td>
+    <td>Collar neat, no more than one button open, shirt tucked into the trousers all round.</td>
+    <td>Shirt hem hanging outside the trousers; more than one button open; or the waist <strong>not shown</strong> in the photo, so the tuck cannot be checked.</td>
+  </tr>
+  <tr>
+    <td>Trousers Type</td>
+    <td>Formal trousers.</td>
+    <td>Jeans, denim, joggers, casual trousers.</td>
+  </tr>
+  <tr>
+    <td>Trousers Fit &amp; Condition</td>
+    <td>Good fit, clean line down the leg, correct hem length. Sitting creases are fine.</td>
+    <td>Badly rumpled along the leg, tears, fraying, poor fit or wrong hem length.</td>
+  </tr>
+  <tr>
+    <td>Belt</td>
+    <td colspan="2"><em>Recorded only, never fails.</em> Notes whether a belt is visible.</td>
+  </tr>
+</table>
+
+<h3>7.4 Attire: kurta</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Attire Type</td>
+    <td>A long kurta reaching at least the knee, with payjama or trousers. Plain, solid or subtle designs.</td>
+    <td>T-shirt or other casual top; any kurta worn with jeans or denim.</td>
+  </tr>
+  <tr>
+    <td>Bottom Wear</td>
+    <td>Payjama (straight or loose cotton trousers) or formal trousers.</td>
+    <td>Jeans or denim of any colour (including black jeans), joggers, track pants, cargo pants, shorts.</td>
+  </tr>
+  <tr>
+    <td>Kurta Condition</td>
+    <td>Kurta and payjama clean and undamaged. Pressing is not judged.</td>
+    <td>Visible stains, tears or fraying.</td>
+  </tr>
+  <tr>
+    <td>Prayer Cap</td>
+    <td colspan="2"><em>Recorded only, never fails.</em></td>
+  </tr>
+</table>
+
+<h3>7.5 Accessories</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Rings</td>
+    <td>No more than <strong>one ring per hand</strong>.</td>
+    <td>More than one ring on either hand.</td>
+  </tr>
+  <tr>
+    <td>Chain / Necklace</td>
+    <td>No chain visible, or a subtle one. A chain hidden under the shirt is never assumed.</td>
+    <td>A distracting chain, thick necklace or prominent pendant visible above the collar.</td>
+  </tr>
+  <tr>
+    <td>Bracelets / Distracting Accessories</td>
+    <td>Simple cufflinks, a plain tie clip, a pen.</td>
+    <td>Flashy bracelets, fabric or rubber wristbands, novelty pins or badges, loud pocket squares, novelty or heavily printed ties.</td>
+  </tr>
+  <tr>
+    <td>Headwear</td>
+    <td>Head uncovered, or a religious covering. <em>(Skipped when a kurta is worn.)</em></td>
+    <td>Cap, hat, beanie, hood up, bandana.</td>
+  </tr>
+  <tr>
+    <td>Watch</td>
+    <td colspan="2"><em>Recorded only, never fails.</em></td>
+  </tr>
+</table>
+
+<h3>7.6 Footwear</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Footwear Type</td>
+    <td>Formal leather or synthetic shoes: Oxfords, Derbys, leather loafers, monk straps, sleek Chelsea or dress boots.</td>
+    <td>Sneakers, sports shoes, sandals, chappals, floaters, casual driving shoes, biker or bulky casual boots, flashy footwear.</td>
+  </tr>
+  <tr>
+    <td>Footwear Condition</td>
+    <td>Clean, polished, undamaged.</td>
+    <td>Dirty, unpolished, damaged or worn-out shoes.</td>
+  </tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="women">8. Women's grooming standards</h2>
+
+<p>Three outfits are accepted for women:</p>
+<ul>
+  <li><strong>Saree</strong></li>
+  <li><strong>Kurti with dupatta</strong></li>
+  <li><strong>Abaya</strong></li>
+</ul>
+
+<div class="important">
+  <strong>Shirt and trousers are not permitted for women.</strong> A woman wearing a shirt or blouse with trousers always fails the Attire Type check, however neat it is. The only exception is a <strong>blazer or suit jacket</strong> worn over them, which is accepted as a formal suit.
+</div>
+
+<h3>8.1 ID card</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr><td>ID Card Present</td><td>ID card visible on the person.</td><td>Upper body clearly visible with no ID card.</td></tr>
+</table>
+
+<h3>8.2 Grooming</h3>
+<p class="muted">Hair Neatness, Hair Position and Hair Accessories are skipped when an abaya is worn.</p>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Hair Neatness</td>
+    <td>Clean, neat, controlled hair: a neat ponytail, bun, braid, half pony, or loose hair tucked back.</td>
+    <td>Messy, frizzy, unkempt hair; a casual messy bun; an uncontrolled high ponytail. Hair colour is never judged.</td>
+  </tr>
+  <tr>
+    <td>Hair Position</td>
+    <td>Hair kept back, away from the face. Loose hair is fine while it stays controlled and off the face.</td>
+    <td>Strands falling across the face, forehead or eyes.</td>
+  </tr>
+  <tr>
+    <td>Hair Accessories</td>
+    <td>Plain, simple, unobtrusive clips and bands.</td>
+    <td>Oversized, colourful, casual or decorative bands, clips or scrunchies.</td>
+  </tr>
+  <tr>
+    <td>Makeup</td>
+    <td>Natural, professional look.</td>
+    <td>Makeup that is clearly not natural or professional. (N/A when the lighting makes it hard to judge.)</td>
+  </tr>
+  <tr>
+    <td>Nails</td>
+    <td>Trimmed, clean, understated.</td>
+    <td>Clearly long nails, or bright, dark, glittery or decorated nails. (Usually N/A, as hands are rarely clear.)</td>
+  </tr>
+</table>
+
+<h3>8.3 Attire: saree</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Attire Type</td>
+    <td>A professional saree in plain, solid or subtle designs.</td>
+    <td>Loud, conspicuous or strongly distracting prints.</td>
+  </tr>
+  <tr>
+    <td>Saree Wearing / Drape</td>
+    <td>Draped properly and securely at the waist and shoulder.</td>
+    <td>Slipping, loosely thrown on, or worn incorrectly.</td>
+  </tr>
+  <tr>
+    <td>Pleats &amp; Pallu</td>
+    <td>Even, tidy pleats running in one direction; pallu pinned or neatly managed.</td>
+    <td>Bunched or disordered pleats; pallu hanging loose, dragging or unmanaged.</td>
+  </tr>
+  <tr>
+    <td>Blouse Fit &amp; Coverage</td>
+    <td>Sleeves that are <strong>half sleeve, elbow length, three-quarter or full</strong>; good fit and neckline.</td>
+    <td><strong>Sleeveless blouse (never permitted)</strong>; cap or short sleeves; exposed straps; visible safety pins.</td>
+  </tr>
+  <tr>
+    <td>Saree Fabric / Condition</td>
+    <td>Professional material, opaque, clean, pressed, undamaged.</td>
+    <td>Sheer or see-through fabric; stains, tears, fraying, heavy creasing.</td>
+  </tr>
+  <tr>
+    <td>Overall Presentation</td>
+    <td>The whole outfit looks professional for teaching.</td>
+    <td>The outfit as a whole does not look professional.</td>
+  </tr>
+</table>
+
+<h3>8.4 Attire: kurti with dupatta</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Attire Type</td>
+    <td>A professional kurti.</td>
+    <td>T-shirt, crop top, one-piece dress, jeans-based casual outfit, or any non-kurti casual top.</td>
+  </tr>
+  <tr>
+    <td>Kurti Fit &amp; Length</td>
+    <td>Normal, easy fit: shoulder seam on the shoulder, sleeves ending at or above the wrist, side seams falling straight.</td>
+    <td>Loose or oversized (tent-like, shoulder seam down the arm, sleeves covering the hands), or so tight it pulls across the chest or hips.</td>
+  </tr>
+  <tr>
+    <td>Neckline &amp; Sleeves</td>
+    <td>Sleeves that are <strong>half sleeve, elbow length, three-quarter or full</strong>; appropriate neckline.</td>
+    <td><strong>Sleeveless</strong>, cap sleeves or short sleeves.</td>
+  </tr>
+  <tr>
+    <td>Kurti Material / Fabric</td>
+    <td>Opaque fabric in a <strong>solid, plain colour</strong>. Tiny, subtle dots or buttis that look plain at a glance are fine.</td>
+    <td>Thin, sheer or see-through fabric. Any noticeable print: floral, botanical, abstract, geometric, block print.</td>
+  </tr>
+  <tr>
+    <td>Dupatta</td>
+    <td>Dupatta worn and properly draped <strong>over both shoulders</strong>, secured or pinned where needed.</td>
+    <td>No dupatta; dupatta over only one shoulder; hanging only around the neck; loosely slung, trailing or bunched.</td>
+  </tr>
+  <tr>
+    <td>Kurti Condition</td>
+    <td>Clean and pressed. Creases from sitting are fine.</td>
+    <td>Stains, tears, pilling, fading, heavy creasing.</td>
+  </tr>
+  <tr>
+    <td>Bottom Wear</td>
+    <td>Palazzo pants, straight formal trousers, or the straight / slim-straight pants of a kurti set (even ankle-length ones), as long as the cloth does not cling to the leg. Opaque fabric.</td>
+    <td>Leggings, jeggings, any skin-tight bottom; churidar; patiala, dhoti or heavily gathered salwar; jeans or denim; casual cropped trousers; sheer fabric.</td>
+  </tr>
+</table>
+
+<h3>8.5 Attire: abaya</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Attire Type</td>
+    <td>An abaya covering shoulders to ankles, with or without a hijab. Plain, solid or subtle designs.</td>
+    <td>Loud or distracting prints; heavy party-style embellishment.</td>
+  </tr>
+  <tr>
+    <td>Abaya Fit &amp; Length</td>
+    <td>Falls loosely from the shoulders and reaches the ankles.</td>
+    <td>Tight or body-hugging; ends above the middle of the calf.</td>
+  </tr>
+  <tr>
+    <td>Abaya Condition</td>
+    <td>Clean, pressed, opaque, undamaged.</td>
+    <td>Stains, tears, fraying, heavy creasing, sheer fabric.</td>
+  </tr>
+  <tr>
+    <td>Head Scarf</td>
+    <td colspan="2"><em>Recorded only, never fails.</em></td>
+  </tr>
+</table>
+
+<h3>8.6 Attire: shirt and trousers (not permitted without a blazer)</h3>
+<p>If a woman wears a shirt or blouse with trousers, these checks are made:</p>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Attire Type</td>
+    <td>Only when a <strong>blazer or suit jacket</strong> is worn over the shirt and trousers.</td>
+    <td><strong>Always fails</strong> without a blazer: "Shirt and trousers are not permitted for women; wear a saree or a kurti with dupatta."</td>
+  </tr>
+  <tr>
+    <td>Formal Top</td>
+    <td>Professional shirt or blouse with sleeves half length or longer.</td>
+    <td>Sleeveless, cap or short sleeves; casual tops; novelty designs; sheer fabric; exposed straps; inappropriate neckline.</td>
+  </tr>
+  <tr>
+    <td>Top Fit &amp; Condition</td>
+    <td>Good fit, clean and pressed.</td>
+    <td>Pulling at buttons or shoulders; stains, tears, heavy wrinkling.</td>
+  </tr>
+  <tr>
+    <td>Formal Bottom Wear</td>
+    <td>Formal trousers in an opaque fabric, falling straight from the hip.</td>
+    <td>Jeans, denim, leggings, jeggings, skin-tight trousers, joggers, shorts, casual bottoms.</td>
+  </tr>
+  <tr>
+    <td>Bottom Fit &amp; Condition</td>
+    <td>Good fit, opaque, pressed, correct hem length.</td>
+    <td>Rumpled, sheer, torn, frayed, wrong hem length.</td>
+  </tr>
+  <tr>
+    <td>Overall Presentation</td>
+    <td>Outfit looks coordinated and professional.</td>
+    <td>Outfit does not look coordinated or professional.</td>
+  </tr>
+</table>
+
+<h3>8.7 Accessories</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Earrings</td>
+    <td>Simple studs or small earrings <strong>up to about 2 cm</strong>.</td>
+    <td>Earrings larger than 2 cm (a drop or jhumka longer than about a third of the ear); multi-coloured, multi-gem or strongly decorative earrings.</td>
+  </tr>
+  <tr>
+    <td>Bangles</td>
+    <td>A modest number. Bangles are cultural wear and are never wrong on their own.</td>
+    <td>A clearly excessive or distracting number.</td>
+  </tr>
+  <tr>
+    <td>Bindi</td>
+    <td>A small, plain bindi, or no bindi.</td>
+    <td>A large or decorative bindi.</td>
+  </tr>
+  <tr>
+    <td>Distracting Accessories</td>
+    <td>Small earrings, thin chains, simple rings and other subtle pieces in neutral or pastel tones.</td>
+    <td>Oversized or heavy earrings or necklaces; chunky or layered jewellery; too many rings or bracelets; flashy bright stones; trendy statement pieces; a party-style or highly decorative bag.</td>
+  </tr>
+  <tr>
+    <td>Headwear</td>
+    <td>Head uncovered, or a hijab, head scarf or other religious covering.</td>
+    <td>Cap, hat, beanie, hood up, bandana.</td>
+  </tr>
+  <tr>
+    <td>Watch</td>
+    <td colspan="2"><em>Recorded only, never fails.</em></td>
+  </tr>
+</table>
+
+<h3>8.8 Footwear</h3>
+<table>
+  <tr><th>Check</th><th>Pass</th><th>Fail</th></tr>
+  <tr>
+    <td>Footwear Type</td>
+    <td><strong>Closed-toe</strong> formal footwear only: closed-toe pumps, modest low heels, ballet flats, bellies, loafers, formal closed shoes or boots.</td>
+    <td><strong>Any open-toe footwear</strong>: all sandals (even formal ones with a back strap), chappals, kolhapuris, slippers, flip-flops. Also sneakers, sports shoes, wedges, platforms, very high heels, flashy footwear. If the toes can be seen, it fails.</td>
+  </tr>
+  <tr>
+    <td>Footwear Condition</td>
+    <td>Clean, well kept, undamaged.</td>
+    <td>Dirty or damaged footwear.</td>
+  </tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="blazer">9. Blazer or suit</h2>
+
+<p>A blazer or suit jacket is <strong>optional</strong> for men and women and is never a failure. A cardigan, sweater, hoodie, waistcoat, shawl or casual jacket does not count as a blazer.</p>
+<table>
+  <tr><th>Situation</th><th>Effect on the report</th></tr>
+  <tr>
+    <td>Man, formal outfit, blazer over a formal shirt</td>
+    <td>Shirt Type, Shirt Fit, Shirt Condition and Shirt Collar / Tuck all pass, because the blazer covers the shirt and waist.</td>
+  </tr>
+  <tr>
+    <td>Woman, shirt and trousers, blazer over a formal blouse</td>
+    <td>Accepted as a formal suit: Attire Type, Formal Top and Top Fit &amp; Condition pass.</td>
+  </tr>
+  <tr>
+    <td>Blazer over a t-shirt or polo</td>
+    <td><span class="fail">FAIL</span>: wear a formal shirt (or blouse) under the blazer.</td>
+  </tr>
+  <tr>
+    <td>Blazer over a kurta, kurti or saree</td>
+    <td>Noted in the report; all other checks are made as usual.</td>
+  </tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="emails">10. Emails, reports and escalations</h2>
+
+<h3>10.1 Report email to the instructor</h3>
+<p>After each check-in and check-out, the instructor receives an email with the overall result, the list of checks, and tips for anything that failed. The email contains a link to view the full report with the photo. Admins can switch these emails off, or send them only when the result is Non-compliant (see <a href="#settings">Settings</a>).</p>
+
+<h3>10.2 Weekly summary</h3>
+<p>When switched on, instructors get a weekly summary of their results. It is off by default.</p>
+
+<h3>10.3 Daily report</h3>
+<p>Admins choose up to 8 send times a day and up to 50 recipients. At each time, recipients get an email with a link to the day's attendance report for all campuses, plus a separate link for each campus.</p>
+
+<h3>10.4 Alerts to reporting partners</h3>
+<p>Reporting partners (RPs) set in Settings &rarr; RP receive alerts when an instructor is non-compliant, for check-ins and/or check-outs.</p>
+
+<h3>10.5 Escalations</h3>
+<p>If an instructor is <strong>non-compliant at check-in on 3 working days in a row in the same week</strong> (Monday to Sunday), an escalation is raised and sent to the reporting partners. Holidays are skipped. A day without attendance does not break the run; a compliant day does.</p>
+
+<h3>10.6 Attendance reminders</h3>
+<p>Admins can set a check-in reminder time and a check-out reminder time. Both are off until switched on. No reminders are sent on holidays.</p>
+
+<h3>10.7 "Form not filled" reminder</h3>
+<p>At <strong>6:30 pm</strong>, institutes that have not submitted the day's grooming-photo form get a reminder email, sent to the institute's contacts. By default this runs Monday to Saturday and skips holidays. See <a href="#form">section 15</a>.</p>
+
+<!-- ============================================================ -->
+<h2 id="records">11. Daily Records</h2>
+
+<p>Daily Records lists attendance for the chosen day (today by default). BOAs see only their own institute.</p>
+<ul>
+  <li>Each row shows the instructor, institute, check-in and check-out times, location, and the grooming result.</li>
+  <li>Use the date picker and filters to narrow the list. Use <strong>Export</strong> to download it as a spreadsheet (CSV).</li>
+  <li>Click a row to open the record: both photos, the full report with every check, the AI's notes and the tips.</li>
+  <li><strong>Re-analyse</strong>: an admin can ask the AI to grade a photo again, when this is switched on in Settings.</li>
+  <li><strong>Delete</strong>: admins can delete a record or only its check-out. BOAs can do so only if an admin allows it.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="dashboard">12. Dashboard, Institutes and Escalations (admins)</h2>
+
+<ul>
+  <li><strong>Dashboard</strong>: totals for the chosen period: how many checked in, how many were compliant or non-compliant, and trends.</li>
+  <li><strong>Institutes</strong>: the same figures broken down by institute, with an export.</li>
+  <li><strong>Escalations</strong>: the instructors who have been escalated (see <a href="#emails">10.5</a>), by week.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="instructors">13. Managing instructors (admins)</h2>
+
+<ol>
+  <li>Open <strong>Instructors</strong>.</li>
+  <li>Add an instructor with <strong>Add</strong>, or bring in many at once with <strong>Import</strong> (from a spreadsheet). The roster can also be synced from NxtWave's data in Settings &rarr; Sync Data.</li>
+  <li>Make sure every instructor has:
+    <ul>
+      <li>the right <strong>institute</strong>,</li>
+      <li>their <strong>gender</strong> set. Without it, photos are not assessed.</li>
+      <li><strong>reference face photos</strong> so the tablet can recognise them. Clear, front-facing photos work best; several photos help.</li>
+    </ul>
+  </li>
+  <li>Open an instructor to see all their past records and reports.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="users">14. Managing users (admins)</h2>
+
+<ul>
+  <li>Open <strong>Users</strong> to create, edit or disable BOA accounts. Each BOA belongs to one institute.</li>
+  <li>An admin can reset a BOA's password and set per-user permissions (for example, whether that BOA may delete records).</li>
+  <li>Only the Super Admin can create and manage other admin accounts.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="form">15. Institute daily photo form</h2>
+
+<h3>15.1 For institutes</h3>
+<p>Each institute has its own form link (no sign-in needed). Every working day:</p>
+<ol>
+  <li>Open the institute's form link.</li>
+  <li>Answer whether grooming photos were taken today: <strong>Yes</strong> or <strong>No</strong>.</li>
+  <li>If <strong>Yes</strong>, upload the photos: up to <strong>50 photos a day</strong>, any size or format. Group photos are fine; the system finds the people in them after you submit.</li>
+  <li>If <strong>No</strong>, choose the reason: <em>WFH</em>, <em>University Holiday</em> or <em>Other</em> (type the reason).</li>
+  <li>Enter your name in <strong>Submitted by</strong> and press <strong>Submit</strong>.</li>
+</ol>
+<p>You can edit today's answer. Earlier days are view only.</p>
+
+<h3>15.2 For admins: Form Responses</h3>
+<ul>
+  <li>Open <strong>Form Responses</strong> to see every institute's answers by date, with the photos and the people found in them.</li>
+  <li><strong>Import</strong> brings in answers collected elsewhere (marked "manual").</li>
+  <li><strong>Export</strong> sends the responses to Google Sheets, with links to the photos.</li>
+  <li>Each institute's contacts (up to 20) and the reminder days are set from the institute's menu (Mail settings).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="settings">16. Settings (admins)</h2>
+
+<table>
+  <tr><th>Section</th><th>What you can change</th><th>Default</th></tr>
+  <tr>
+    <td>Notifications</td>
+    <td>Check-in report email, check-out report email, weekly summary, "only email when non-compliant", allow re-analysing. Check-in and check-out reminder times. Whether BOAs may delete records or check-outs.</td>
+    <td>Check-in and check-out emails on; everything else off.</td>
+  </tr>
+  <tr>
+    <td>Daily reports</td>
+    <td>Send times (up to 8), recipients (up to 50), past reports.</td>
+    <td>None set.</td>
+  </tr>
+  <tr>
+    <td>Reporting partners (RP)</td>
+    <td>Who receives alerts and escalations, and for check-in and/or check-out.</td>
+    <td>Both on.</td>
+  </tr>
+  <tr>
+    <td>Identification</td>
+    <td>Face recognition or pick from a list, for all institutes or per institute.</td>
+    <td>Face recognition.</td>
+  </tr>
+  <tr>
+    <td>Holidays</td>
+    <td>Days with no reminders, reports or escalation counting.</td>
+    <td>None.</td>
+  </tr>
+  <tr>
+    <td>Rules and categories</td>
+    <td>Whether an instructor may be moved to another institute while checked in; instructor categories; the AI model used for grading.</td>
+    <td>Moving off; AI model Gemini 2.5 Flash-Lite.</td>
+  </tr>
+  <tr>
+    <td>Institutes</td>
+    <td>Add and edit campuses.</td>
+    <td>&ndash;</td>
+  </tr>
+  <tr>
+    <td>Sync instructors</td>
+    <td>Import the instructor roster and institutes from NxtWave's data.</td>
+    <td>&ndash;</td>
+  </tr>
+  <tr>
+    <td>Audit log</td>
+    <td>Who changed what, and when. Super Admin only.</td>
+    <td>&ndash;</td>
+  </tr>
+</table>
+
+<div class="note"><strong>AI model:</strong> keep <strong>Gemini 2.5 Flash-Lite</strong> selected. As of 19 December 2026, grading with Claude Haiku 5.5 fails, so its reports do not complete.</div>
+
+<!-- ============================================================ -->
+<h2 id="faq">17. Common questions</h2>
+
+<h4>The tablet says "Not recognised".</h4>
+<p>Nothing was recorded. Stand closer, face the camera in good light and try again. If it keeps happening, an admin should add clearer reference face photos for the instructor.</p>
+
+<h4>The tablet says "Check-out opens at 12:00 pm".</h4>
+<p>You checked in before noon. Check-out is possible from 12:00 noon onwards. If you checked in after noon, wait 5 minutes.</p>
+
+<h4>My result is "Unassessed".</h4>
+<p>The photo did not show you clearly, the outfit could not be identified, or your gender is not set on your record. Retake a full-length photo, or ask an admin to set your gender.</p>
+
+<h4>Shirt Collar / Tuck failed but my shirt was tucked in.</h4>
+<p>The photo probably did not show your waist. Stand so your whole body is visible, with nothing held in front of you.</p>
+
+<h4>I think the AI made a mistake.</h4>
+<p>Ask an admin to open the record and check the photo. If re-analysis is switched on, they can have it graded again.</p>
+
+<h4>Are photos deleted?</h4>
+<p>No. Photos are kept permanently.</p>
+
+<!-- ============================================================ -->
+<h2 id="glossary">18. Words used in this manual</h2>
+
+<table>
+  <tr><th>Word</th><th>Meaning</th></tr>
+  <tr><td>BOA</td><td>The staff member at an institute who runs the attendance tablet.</td></tr>
+  <tr><td>Institute / Campus</td><td>A college or centre where instructors teach.</td></tr>
+  <tr><td>Check</td><td>One grooming rule, for example "Hair Length".</td></tr>
+  <tr><td>Compliant</td><td>Meets all the grooming rules that could be checked.</td></tr>
+  <tr><td>Non-compliant</td><td>Failed at least one grooming rule.</td></tr>
+  <tr><td>N/A</td><td>Not assessed, because that part could not be seen in the photo.</td></tr>
+  <tr><td>Reference photo</td><td>A stored face photo of an instructor, used to recognise them.</td></tr>
+  <tr><td>RP</td><td>Reporting partner: a manager who receives alerts and escalations.</td></tr>
+  <tr><td>Escalation</td><td>An alert raised after 3 non-compliant days in a row in one week.</td></tr>
+  <tr><td>Pallu</td><td>The loose end of a saree, worn over the shoulder.</td></tr>
+  <tr><td>Dupatta</td><td>The long scarf worn with a kurti.</td></tr>
+</table>
+
+<p class="muted"><a href="#contents">Back to contents</a></p>
+
+</body>
+</html>

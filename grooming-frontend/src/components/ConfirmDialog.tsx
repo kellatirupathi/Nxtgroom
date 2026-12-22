@@ -73,6 +73,7 @@ export default function ConfirmDialog({
           <button
             ref={cancelRef}
             type="button"
+            data-modal-dismiss
             onClick={onCancel}
             disabled={busy}
             className="btn-secondary"

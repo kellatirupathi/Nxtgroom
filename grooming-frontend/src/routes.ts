@@ -16,6 +16,9 @@ export const TABS = {
   SUPPORT: 'support',
   API_KEYS: 'api-keys',
   WEBHOOKS: 'webhooks',
+  NOTIFICATIONS: 'notifications',
+  PROFILE: 'profile',
+  CHANGE_PASSWORD: 'change-password',
   MORE: 'more',
 } as const;
 
@@ -37,6 +40,9 @@ const TAB_TO_PATH: Record<Tab, string> = {
   [TABS.SUPPORT]: '/support',
   [TABS.API_KEYS]: '/developers/api-keys',
   [TABS.WEBHOOKS]: '/developers/webhooks',
+  [TABS.NOTIFICATIONS]: '/notifications',
+  [TABS.PROFILE]: '/profile',
+  [TABS.CHANGE_PASSWORD]: '/profile/password',
   [TABS.MORE]: '/more',
 };
 

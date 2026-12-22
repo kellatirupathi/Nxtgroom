@@ -1,7 +1,8 @@
 import { Router } from "express";
 import multer from "multer";
 import { withTransaction } from "../config/db.js";
-import { idMatch, instructorScope, isElevated, requireSuperAdmin, ROLES } from "../middleware/auth.js";
+import { idMatch, instructorScope, isElevated, ROLES } from "../middleware/auth.js";
+import { boaCollegeOf, requirePage } from "../services/pageAccess.js";
 import { asyncRoute, createDocument, dateBoundsInTimeZone, parsePagination, serializeDocument } from "../utils.js";
 import { runtimeConfig } from "../config/env.js";
 import {
@@ -302,10 +303,33 @@ export async function deleteInstructorGuarded(
   return result;
 }
 
+// A BOA given the Instructors page works only on their own institute's
+// instructors, and adds or moves people into it only.
+const ownInstructor = asyncRoute(async (req, res, next) => {
+  const own = boaCollegeOf(req);
+  if (!own) return next();
+  const instructor = await req.app.locals.db.collection("instructors").findOne(
+    activeFilter({ _id: idMatch(req.params.instructorId) })
+  );
+  if (instructor && String(instructor.college_id) !== own) {
+    return res.status(403).json({ detail: "You can only manage your own institute's instructors" });
+  }
+  return next();
+});
+
+const ownInstitute = (req, res, next) => {
+  const own = boaCollegeOf(req);
+  if (own && String(req.validatedBody?.college_id ?? "") !== own) {
+    return res.status(403).json({ detail: "Instructors can only be added to your own institute" });
+  }
+  return next();
+};
+
 instructorRouter.post(
   "/",
-  requireSuperAdmin,
+  requirePage("instructors"),
   validate(instructorSchema),
+  ownInstitute,
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
     let result;
@@ -336,7 +360,7 @@ instructorRouter.post(
 
 instructorRouter.post(
   "/import/sheet",
-  requireSuperAdmin,
+  requirePage("instructors"),
   validate(instructorImportSheetSchema),
   asyncRoute(async (req, res) => {
     try {
@@ -351,20 +375,20 @@ instructorRouter.post(
 
 instructorRouter.post(
   "/import/preview",
-  requireSuperAdmin,
+  requirePage("instructors"),
   validate(instructorImportRowsSchema(MAX_PREVIEW_ROWS)),
   asyncRoute(async (req, res) => {
     if (!isFaceRecognitionConfigured()) {
       return res.status(503).json({ detail: FACE_REASON_MESSAGES.NOT_CONFIGURED });
     }
-    const results = await previewImportRows(req.app.locals.db, req.validatedBody.rows);
+    const results = await previewImportRows(req.app.locals.db, req.validatedBody.rows, { onlyCollegeId: boaCollegeOf(req) });
     return res.json({ results });
   })
 );
 
 instructorRouter.post(
   "/import",
-  requireSuperAdmin,
+  requirePage("instructors"),
   validate(instructorImportRowsSchema(MAX_COMMIT_ROWS)),
   asyncRoute(async (req, res) => {
     if (!isFaceRecognitionConfigured()) {
@@ -373,6 +397,7 @@ instructorRouter.post(
     const db = req.app.locals.db;
     const { allow_move_while_checked_in: allowMoveWhileCheckedIn } = await getConfigSettings(db);
     const results = await commitImportRows(db, req.validatedBody.rows, {
+      onlyCollegeId: boaCollegeOf(req),
       createInstructor: createInstructorGuarded,
       updateInstructor: (database, instructorId, fields) => updateInstructorGuarded(
         database,
@@ -479,8 +504,10 @@ instructorRouter.get(
 
 instructorRouter.put(
   "/:instructorId",
-  requireSuperAdmin,
+  requirePage("instructors"),
+  ownInstructor,
   validate(instructorSchema),
+  ownInstitute,
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
     const { allow_move_while_checked_in: allowMoveWhileCheckedIn } = await getConfigSettings(db);
@@ -544,7 +571,8 @@ instructorRouter.patch(
 
 instructorRouter.post(
   "/:instructorId/face",
-  requireSuperAdmin,
+  requirePage("instructors"),
+  ownInstructor,
   referencePhotoUpload.single("photo"),
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
@@ -596,7 +624,8 @@ instructorRouter.post(
 
 instructorRouter.get(
   "/:instructorId/face",
-  requireSuperAdmin,
+  requirePage("instructors"),
+  ownInstructor,
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
     const instructor = await db.collection("instructors").findOne(
@@ -619,7 +648,8 @@ instructorRouter.get(
 
 instructorRouter.delete(
   "/:instructorId/face",
-  requireSuperAdmin,
+  requirePage("instructors"),
+  ownInstructor,
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
     const instructor = await db.collection("instructors").findOne(
@@ -653,7 +683,8 @@ instructorRouter.delete(
 
 instructorRouter.delete(
   "/:instructorId",
-  requireSuperAdmin,
+  requirePage("instructors"),
+  ownInstructor,
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
     const result = await deleteInstructorGuarded(db, req.params.instructorId);

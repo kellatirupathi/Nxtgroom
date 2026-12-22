@@ -63,7 +63,7 @@ test('the phone header keeps search, Filters and Export in that order, as full t
   const table = read('src/components/DailyAttendanceTable.tsx');
   const search = table.indexOf('aria-label="Search attendance records"');
   const filters = table.indexOf('setFiltersOpen(true)');
-  const exportButton = table.indexOf('downloadAttendanceCsv(filteredRecords, range)');
+  const exportButton = table.indexOf('onClick={() => setExportOpen(true)}');
   assert.ok(search > 0 && search < filters && filters < exportButton);
   assert.match(table, /h-11 w-full rounded-lg[^"]*sm:h-9/);
   assert.match(table, /aria-label=\{activeFilterCount \? `Filters, \$\{activeFilterCount\} active` : 'Filters'\}/);
@@ -75,6 +75,7 @@ test('Instructors and Users: cards below md, the table from md', () => {
     const source = read(file);
     assert.match(source, /<div className="md:hidden">/, `${file} has no phone layout`);
     assert.match(source, /<div className="hidden md:flex bg-white/, `${file} shows its table on a phone`);
+    // The card's and the table's; a user's own page adds an Actions button, not counted here.
     assert.equal((source.match(/<RowActionsMenu/g) || []).length, 2, `${file} lost an actions menu`);
   }
   const instructors = read('src/components/InstructorManagement.tsx');
@@ -93,8 +94,8 @@ test('report checkpoints stack on a phone instead of scrolling a four-column tab
 
 test('panels pinned to the screen edges clear the system bars in the app', () => {
   const filters = read('src/components/FilterPopover.tsx');
-  assert.match(filters, /className="absolute left-0 top-full z-\[61\]/, 'the filters open as a dropdown under the Filters button');
-  assert.doesNotMatch(filters, /<aside /, 'the filters are no longer a panel pinned to the screen edge');
+  assert.match(filters, /className="fixed inset-y-0 right-0 z-\[61\][^"]*pt-\[var\(--inset-top\)\] pb-\[var\(--inset-bottom\)\]/, 'the filters open from the right edge and clear the system bars');
+  assert.doesNotMatch(filters, /top-full/, 'the filters no longer drop down under the button');
   assert.match(read('src/components/Toast.tsx'), /pt-\[max\(0\.75rem,var\(--inset-top\)\)\]/);
 });
 

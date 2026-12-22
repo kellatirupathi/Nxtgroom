@@ -1,4 +1,4 @@
-# FacultyTrack frontend
+# NxtTrack frontend
 
 React/Vite frontend for the instructor attendance and grooming audit application.
 

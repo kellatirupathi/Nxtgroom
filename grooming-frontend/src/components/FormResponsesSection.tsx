@@ -15,10 +15,12 @@ import DateRangeFilter from './DateRangeFilter';
 import FilterPopover, { FILTER_SELECT, FilterField } from './FilterPopover';
 import FormResponsesExportDialog from './FormResponsesExportDialog';
 import FormResponsesImportDialog from './FormResponsesImportDialog';
+import PageActionsMenu from './PageActionsMenu';
 import TablePagination from './TablePagination';
 import { usePagination } from '../lib/pagination';
 import ImageLightbox, { type LightboxImage } from './ImageLightbox';
-import { sortRows, textMatches, timeValue, uniqueValues, type ColumnSort } from '../lib/tableSort';
+import { nextColumnSort, sortRows, textMatches, timeValue, uniqueValues, type ColumnSort } from '../lib/tableSort';
+
 import {
   displayDate,
   FORM_REASON_OPTIONS,
@@ -34,6 +36,10 @@ import {
   type FormSource,
   type FormStatus,
 } from '../lib/instituteForm';
+import { canDo } from '../lib/pageAccess';
+
+// Newest first; a third click on a column name comes back to this.
+const START_SORT: ColumnSort = { key: 'form_date', direction: 'desc' };
 
 type PhotosFilter = '' | 'with' | 'without';
 
@@ -199,7 +205,7 @@ export default function FormResponsesSection() {
   const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [sort, setSort] = useState<ColumnSort | null>({ key: 'form_date', direction: 'desc' });
+  const [sort, setSort] = useState<ColumnSort | null>(START_SORT);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -295,9 +301,7 @@ export default function FormResponsesSection() {
     setFilters(NO_FILTERS);
     setSearch('');
   };
-  const onSort = (key: string) => setSort((current) => (
-    current?.key === key ? (current.direction === 'asc' ? { key, direction: 'desc' } : null) : { key, direction: 'asc' }
-  ));
+  const onSort = (key: string) => setSort((current) => nextColumnSort(current, key, START_SORT));
   const openViewer = (row: FormResponse) => (images: LightboxImage[], index: number) => (
     setViewer({ images, index, title: `${row.college_name} · ${displayDate(row.form_date)}` })
   );
@@ -436,6 +440,7 @@ export default function FormResponsesSection() {
                     setRange(nextRange);
                     setFilter('date', '');
                   }}
+                  fullWidth
                 />
               </FilterField>
               <FilterField label="Institute">
@@ -444,20 +449,18 @@ export default function FormResponsesSection() {
                   {instituteOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </FilterField>
-              <div className="grid grid-cols-2 gap-3">
-                <FilterField label="Photos sent">
-                  <select value={filters.status} onChange={(event) => setFilter('status', event.target.value as FormStatus | '')} className={FILTER_SELECT}>
-                    <option value="">All</option>
-                    {FORM_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                </FilterField>
-                <FilterField label="Type">
-                  <select value={filters.source} onChange={(event) => setFilter('source', event.target.value as FormSource | '')} className={FILTER_SELECT}>
-                    <option value="">All</option>
-                    {FORM_SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                </FilterField>
-              </div>
+              <FilterField label="Photos sent">
+                <select value={filters.status} onChange={(event) => setFilter('status', event.target.value as FormStatus | '')} className={FILTER_SELECT}>
+                  <option value="">All</option>
+                  {FORM_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </FilterField>
+              <FilterField label="Type">
+                <select value={filters.source} onChange={(event) => setFilter('source', event.target.value as FormSource | '')} className={FILTER_SELECT}>
+                  <option value="">All</option>
+                  {FORM_SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </FilterField>
               <FilterField label="Reason for not sending">
                 <select value={filters.reason} onChange={(event) => setFilter('reason', event.target.value as FormReason | '')} className={FILTER_SELECT}>
                   <option value="">All reasons</option>
@@ -481,25 +484,13 @@ export default function FormResponsesSection() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setExportOpen(true)}
-            aria-haspopup="dialog"
-            aria-label="Export form responses"
-            className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:h-9 sm:rounded-md"
-          >
-            <Download size={18} className="sm:size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Export</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setImportOpen(true)}
-            aria-label="Import form responses"
-            className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 sm:h-9 sm:rounded-md"
-          >
-            <FileUp size={18} className="sm:size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Import</span>
-          </button>
+          <PageActionsMenu
+            label="Form response actions"
+            actions={[
+              { key: 'import', label: 'Import', hint: 'Responses from a spreadsheet', icon: FileUp, onSelect: () => setImportOpen(true) },
+              { key: 'export', label: 'Export', hint: 'Choose dates and columns, as CSV or Google Sheets', icon: Download, onSelect: () => setExportOpen(true) },
+            ].filter((action) => canDo('form-responses', action.key === 'import' ? 'more' : 'export'))}
+          />
         </div>
       </div>
 

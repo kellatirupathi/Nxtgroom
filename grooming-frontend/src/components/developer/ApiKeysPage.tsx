@@ -318,7 +318,7 @@ export default function ApiKeysPage({ role }: { role: Role | null }) {
       <DeveloperHeader
         icon={<KeyRound size={22} className="text-indigo-600" aria-hidden="true" />}
         title="API keys"
-        description="Let another system, such as an HR or ERP system, read and change FacultyTrack data through the API. Each key has its own permissions and can be revoked at any time."
+        description="Let another system, such as an HR or ERP system, read and change NxtTrack data through the API. Each key has its own permissions and can be revoked at any time."
         actions={(
           <>
             <button type="button" className="btn-secondary" onClick={() => setView(view === 'keys' ? 'reference' : 'keys')}>
@@ -357,7 +357,7 @@ export default function ApiKeysPage({ role }: { role: Role | null }) {
             <div className="px-6 py-12 text-center">
               <KeyRound size={36} className="mx-auto text-slate-300" aria-hidden="true" />
               <p className="mt-3 font-semibold text-slate-800">No API keys yet</p>
-              <p className="mt-1 text-sm text-slate-500">Create one for each system that needs FacultyTrack data.</p>
+              <p className="mt-1 text-sm text-slate-500">Create one for each system that needs NxtTrack data.</p>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">

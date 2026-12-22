@@ -57,16 +57,23 @@ export default function Login({ onLogin }: LoginProps) {
   };
 
   return (
-    <main className="min-h-[calc(100svh-var(--shell-offset-top))] flex flex-col bg-[#f8f9fc] overflow-y-auto sm:items-center sm:justify-center sm:p-6">
+    <main className="relative isolate min-h-[calc(100svh-var(--shell-offset-top))] flex flex-col bg-gradient-to-br from-indigo-100 via-slate-50 to-sky-100 overflow-x-hidden overflow-y-auto sm:items-center sm:justify-center sm:p-6">
+      {/* Soft colour behind the card, so the card stands out from the page. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-indigo-300/35 blur-3xl" />
+        <div className="absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-sky-300/35 blur-3xl" />
+      </div>
       <div className="flex flex-col items-center px-6 pb-8 pt-16 text-center sm:pt-0">
-        <div className="flex h-[88px] w-[88px] items-center justify-center rounded-3xl border border-indigo-100 bg-white shadow-[0_8px_24px_-8px_rgba(79,70,229,0.35)]">
-          <img src="/logo.png" alt="" className="h-16 w-16 object-contain" />
+        {/* The logo and the name sit on one row. */}
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-indigo-100 bg-white shadow-[0_8px_24px_-8px_rgba(79,70,229,0.35)]">
+            <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
+          </div>
+          <h1 className="text-[28px] font-extrabold tracking-tight text-slate-900">NxtTrack</h1>
         </div>
-        <h1 className="mt-5 text-[26px] font-extrabold tracking-tight text-slate-900">FacultyTrack</h1>
-        <p className="mt-1.5 text-[15px] text-slate-500">Instructor attendance and grooming</p>
       </div>
 
-      <div className="flex flex-1 flex-col rounded-t-[28px] bg-white px-6 pb-[max(1.5rem,var(--inset-bottom))] pt-7 shadow-[0_-8px_30px_rgba(15,23,42,0.06)] sm:w-full sm:max-w-md sm:flex-none sm:rounded-[28px] sm:border sm:border-slate-100 sm:p-8 sm:shadow-xl">
+      <div className="flex flex-1 flex-col rounded-t-[28px] bg-white px-6 pb-[max(1.5rem,var(--inset-bottom))] pt-7 shadow-[0_-8px_30px_rgba(15,23,42,0.06)] sm:w-full sm:max-w-md sm:flex-none sm:rounded-[28px] sm:border sm:border-slate-200/80 sm:p-8 sm:shadow-[0_24px_60px_-20px_rgba(49,46,129,0.35)]">
         <h2 className="mb-5 text-xl font-bold text-slate-900">Sign in</h2>
 
         {error && (
@@ -99,7 +106,7 @@ export default function Login({ onLogin }: LoginProps) {
                 onClick={() => setShowForgot(true)}
                 className="text-[13px] font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
               >
-                Forgot?
+                Forgot password?
               </button>
             </div>
             <PasswordInput

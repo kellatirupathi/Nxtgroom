@@ -6,7 +6,8 @@ import AttendanceFilterDrawer from './AttendanceFilterDrawer';
 import ColumnHeader, { OptionsFilter, TextFilter } from './ColumnHeader';
 import DateRangeFilter from './DateRangeFilter';
 import { nextColumnSort, sortRows, textMatches, timeValue, type ColumnSort } from '../lib/tableSort';
-import { downloadAttendanceCsv } from '../attendanceExport';
+import { ATTENDANCE_EXPORT_COLUMNS, attendanceExportFileName, downloadAttendanceCsv } from '../attendanceExport';
+import ExportDialog from './ExportDialog';
 import ConfirmDialog from './ConfirmDialog';
 import TablePagination from './TablePagination';
 import { usePagination } from '../lib/pagination';
@@ -35,6 +36,7 @@ import {
 import { publicDayReportPath, writeQueryParams } from '../routes';
 import { canOpenRecord, formatCoordinates, normalizeAttendanceStatus } from '../status';
 import type { AttendanceEscalation, AttendanceRecord, AttendanceStatus } from '../types';
+import { canDo } from '../lib/pageAccess';
 
 interface DailyAttendanceTableProps {
   onRowClick: (record: AttendanceRecord) => void;
@@ -238,6 +240,7 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
   const [sort, setSort] = useState<ColumnSort | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
 
@@ -587,7 +590,7 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
         <span className="hidden lg:inline">Daily attendance records</span>
       </h2>
       <div className="mb-4 flex items-center justify-between gap-2 md:mb-5">
-        {/* Left: search and Filters. The filters open as a dropdown under this row. */}
+        {/* Left: search and Filters. The filters open as a panel from the right edge. */}
         <div className="relative flex min-w-0 flex-1 items-center gap-2">
           <span className="relative min-w-0 flex-1 sm:max-w-xs">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 sm:left-2.5" aria-hidden="true" />
@@ -601,9 +604,6 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
               className="h-11 w-full rounded-lg border border-slate-300 bg-white py-0 pl-9 pr-3 text-base font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 sm:h-9 sm:rounded-md sm:pl-8 sm:text-sm"
             />
           </span>
-          {/* From md up the filters panel lines up with the Filters button's
-              left edge and opens to the right; narrower screens keep it under
-              the search row so it cannot run off the right edge. */}
           <div className="shrink-0 md:relative">
           <button
             type="button"
@@ -677,15 +677,9 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
               <span className="hidden sm:inline">Delete selected ({selectedIds.size})</span>
             </button>
           )}
-          <button
+          {canDo('daily-records', 'export') && <button
             type="button"
-            onClick={() => {
-              downloadAttendanceCsv(filteredRecords, range).catch((exportError) => {
-                toast.error('Could not export the records', {
-                  detail: exportError instanceof Error ? exportError.message : String(exportError),
-                });
-              });
-            }}
+            onClick={() => setExportOpen(true)}
             disabled={loading || filteredRecords.length === 0}
             title={filteredRecords.length ? `Download ${filteredRecords.length} records as CSV` : 'Nothing to export'}
             aria-label="Export"
@@ -693,7 +687,7 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
           >
             <Download size={18} className="sm:size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Export</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -944,6 +938,16 @@ export default function DailyAttendanceTable({ onRowClick, canBulkDelete = false
           onClose={() => setPhotoTarget(null)}
         />
       )}
+
+      <ExportDialog
+        open={exportOpen}
+        title="Export daily records"
+        defaultName={attendanceExportFileName(range).replace(/\.csv$/, '')}
+        columns={ATTENDANCE_EXPORT_COLUMNS}
+        note={`${filteredRecords.length.toLocaleString('en-IN')} record${filteredRecords.length === 1 ? '' : 's'}, with the dates and filters on the page.`}
+        onClose={() => setExportOpen(false)}
+        onExport={({ fileName, columns }) => downloadAttendanceCsv(filteredRecords, range, columns, fileName)}
+      />
 
       <ConfirmDialog
         open={confirmBulkDelete}

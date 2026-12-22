@@ -35,7 +35,7 @@ import {
   RESET_TTL_MS,
 } from "../services/passwordResetService.js";
 import { enqueueMailJob } from "../services/mailWorker.js";
-import { accessOf, allowedPages } from "../services/pageAccess.js";
+import { accessOf, allowedPages, canDoAction, deniedActionsOf } from "../services/pageAccess.js";
 import { sealSecret } from "../services/secretBox.js";
 import { withTransaction } from "../config/db.js";
 import rateLimit from "express-rate-limit";
@@ -99,18 +99,21 @@ authRouter.post("/logout", (_req, res) => {
 authRouter.get("/me", getCurrentUser, asyncRoute(async (req, res) => {
   const settings = await getAccessSettings(req.app.locals.db);
   const notifications = await getNotificationSettings(req.app.locals.db);
+  const access = accessOf(req.currentUser);
+  const deletesRecords = canDoAction(access, "daily-records", "delete");
   res.json({
     email: req.currentUser.email,
     role: req.currentUser.role,
     college_id: req.currentUser.collegeId,
     reanalyse_enabled: notifications.reanalyse_enabled,
-    can_delete_records: canDeleteAttendance(req.currentUser, settings),
-    can_delete_checkout: canDeleteCheckout(req.currentUser, settings),
+    can_delete_records: deletesRecords && canDeleteAttendance(req.currentUser, settings),
+    can_delete_checkout: deletesRecords && canDeleteCheckout(req.currentUser, settings),
     face_identification: usesFaceIdentification(
       await getIdentificationSettings(req.app.locals.db),
       req.currentUser.collegeId
     ),
-    pages: allowedPages(accessOf(req.currentUser)),
+    pages: allowedPages(access),
+    denied_actions: deniedActionsOf(access),
   });
 }));
 

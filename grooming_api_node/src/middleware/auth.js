@@ -132,6 +132,10 @@ export async function getCurrentUser(req, res, next) {
       grantedPages: Array.isArray(user.granted_pages)
         ? user.granted_pages.filter((page) => typeof page === "string")
         : [],
+      // Page actions ("<page>:<action>") the super admin switched off for them.
+      deniedActions: Array.isArray(user.denied_actions)
+        ? user.denied_actions.filter((action) => typeof action === "string")
+        : [],
     };
     return next();
   } catch (error) {

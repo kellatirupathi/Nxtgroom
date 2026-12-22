@@ -1,5 +1,6 @@
-// Column sorting shared by the data tables (Daily Records, Instructors,
-// Institutes, Users). A header click cycles ascending -> descending -> off.
+// Column sorting shared by the data tables. Clicking a column name cycles:
+// top to bottom (A to Z, low to high), then bottom to top, then back to the
+// order the table started in.
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -8,10 +9,19 @@ export interface ColumnSort {
   direction: SortDirection;
 }
 
-export function nextColumnSort(current: ColumnSort | null, key: string): ColumnSort | null {
-  if (!current || current.key !== key) return { key, direction: 'asc' };
+/**
+ * The sort after a click on `key`. `start` is the table's starting order
+ * (null when it starts unsorted); the third click goes back to it.
+ */
+export function nextColumnSort<S extends ColumnSort | null>(current: ColumnSort | null, key: string, start: S = null as S): ColumnSort | S {
+  const atStart = !current || (start !== null && current.key === start.key && current.direction === start.direction);
+  if (atStart || current.key !== key) {
+    // The table already starts in this column's top-to-bottom order, so go on to the next step.
+    if (start !== null && start.key === key && start.direction === 'asc') return { key, direction: 'desc' };
+    return { key, direction: 'asc' };
+  }
   if (current.direction === 'asc') return { key, direction: 'desc' };
-  return null;
+  return start;
 }
 
 export type SortValue = string | number | null | undefined;

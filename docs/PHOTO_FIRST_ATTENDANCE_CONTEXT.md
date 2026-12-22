@@ -8,7 +8,7 @@ Paste this whole file into a new chat and say "continue from here".
 
 ## What the project is
 
-**FacultyTrack** (this repo) records instructor attendance at NxtWave colleges.
+**NxtTrack** (this repo) records instructor attendance at NxtWave colleges.
 A photo is taken at check-in and check-out, Google Gemini evaluates it against
 written grooming standards, and the verdict is emailed and published to a
 tokenised report link.

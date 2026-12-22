@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, ChevronRight, Download, FileText, Image as ImageIcon, LogOut, Search, ShieldAlert, X } from 'lucide-react';
 import { apiFetch } from '../api';
 import { saveCsvFile } from '../attendanceExport';
+import ExportDialog from './ExportDialog';
 import { formatAttendanceTime, localDateValue } from '../attendanceFilters';
 import {
   dayLabel,
   ESCALATION_PERIODS,
+  ESCALATION_CSV_COLUMNS,
   escalationCsv,
   escalationPeriodFromParam,
   escalationQueryParams,
@@ -33,7 +35,7 @@ import { closeChildPath, currentPathWith, openChildPath, readQueryParam, writeQu
 import PhotoViewer from './PhotoViewer';
 import { PagingBar } from './TablePagination';
 import { usePagination } from '../lib/pagination';
-import { useToast } from './useToast';
+import { canDo } from '../lib/pageAccess';
 
 const FIELD = 'h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
 const ICON = 'inline-flex h-7 w-7 items-center justify-center rounded-md border focus:outline-none focus:ring-2';
@@ -195,7 +197,6 @@ function PersonDetail({ person, range, photoOpen, onPhoto, onClose }: {
 }
 
 export default function EscalationsPage({ onBack }: { onBack: () => void }) {
-  const toast = useToast();
   const today = useMemo(() => localDateValue(), []);
   const [period, setPeriod] = useState<EscalationPeriod>(() => escalationPeriodFromParam(readQueryParam('period')));
   const [custom, setCustom] = useState<PeriodRange>(() => {
@@ -264,13 +265,8 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
     setWeekday('');
   };
 
-  const exportRows = () => {
-    saveCsvFile(escalationFileName(range), escalationCsv(rows, range, window.location.origin)).catch((exportError) => {
-      toast.error('Could not export the escalations', {
-        detail: exportError instanceof Error ? exportError.message : String(exportError),
-      });
-    });
-  };
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportRows = () => setExportOpen(true);
 
   const onRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, person: EscalatedPerson) => {
     if (event.target !== event.currentTarget) return;
@@ -366,7 +362,7 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
               Clear
             </button>
           )}
-          <button
+          {canDo('escalations', 'export') && <button
             type="button"
             onClick={exportRows}
             disabled={loading || Boolean(problem) || rows.length === 0}
@@ -375,7 +371,7 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
           >
             <Download size={16} aria-hidden="true" />
             Export
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -477,6 +473,16 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
           onClose={() => setPhoto(null)}
         />
       )}
+
+      <ExportDialog
+        open={exportOpen}
+        title="Export escalations"
+        defaultName={escalationFileName(range).replace(/\.csv$/, '')}
+        columns={ESCALATION_CSV_COLUMNS}
+        note={`${rows.length.toLocaleString('en-IN')} failed check-in${rows.length === 1 ? '' : 's'}, with the dates and filters on the page.`}
+        onClose={() => setExportOpen(false)}
+        onExport={({ fileName, columns }) => saveCsvFile(`${fileName}.csv`, escalationCsv(rows, range, window.location.origin, columns))}
+      />
     </section>
   );
 }

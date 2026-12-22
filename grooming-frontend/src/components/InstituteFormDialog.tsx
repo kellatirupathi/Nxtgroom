@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, Plus, Trash2, X } from 'lucide-react';
 import { apiJson, invalidateCache } from '../api';
 import { useToast } from './useToast';
+import ConfirmDialog from './ConfirmDialog';
 import type { College } from '../types';
 import { cleanContactRows, CONTACT_ROLE_SUGGESTIONS, MAX_CONTACTS, type ContactRow } from '../lib/instituteContacts';
 
@@ -23,6 +24,7 @@ export default function InstituteFormDialog({ open, college, onClose, onSaved }:
   const [location, setLocation] = useState('');
   const [contacts, setContacts] = useState<ContactRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [removingContact, setRemovingContact] = useState<number | null>(null);
   const [error, setError] = useState('');
   const toast = useToast();
   const isEdit = Boolean(college);
@@ -33,17 +35,19 @@ export default function InstituteFormDialog({ open, college, onClose, onSaved }:
     setLocation(college?.location ?? '');
     const saved = (college?.contacts ?? []).map((contact) => ({ role: contact.role, email: contact.email }));
     setContacts(saved.length ? saved : [{ role: '', email: '' }]);
+    setRemovingContact(null);
     setError('');
   }, [open, college]);
 
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !submitting) onClose();
+      // Escape while the remove-contact question is open closes only that question.
+      if (event.key === 'Escape' && !submitting && removingContact === null) onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, submitting, onClose]);
+  }, [open, submitting, onClose, removingContact]);
 
   if (!open) return null;
 
@@ -182,7 +186,7 @@ export default function InstituteFormDialog({ open, college, onClose, onSaved }:
                   />
                   <button
                     type="button"
-                    onClick={() => removeContact(index)}
+                    onClick={() => (row.role.trim() || row.email.trim() ? setRemovingContact(index) : removeContact(index))}
                     aria-label={`Remove contact ${index + 1}`}
                     title="Remove"
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
@@ -213,6 +217,19 @@ export default function InstituteFormDialog({ open, college, onClose, onSaved }:
           </div>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={removingContact !== null}
+        destructive
+        title="Remove contact"
+        message={`Remove ${(removingContact !== null && contacts[removingContact]?.email.trim()) || 'this contact'} from the institute? It is removed when you save.`}
+        confirmLabel="Remove"
+        onCancel={() => setRemovingContact(null)}
+        onConfirm={() => {
+          if (removingContact !== null) removeContact(removingContact);
+          setRemovingContact(null);
+        }}
+      />
     </div>
   );
 }

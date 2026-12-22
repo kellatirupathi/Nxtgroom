@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireSuperAdmin } from "../middleware/auth.js";
+import { boaCollegeOf, requirePage } from "../services/pageAccess.js";
 import {
   cachedDashboard,
   cachedInstituteStats,
@@ -11,15 +11,16 @@ import { asyncRoute } from "../utils.js";
 
 export const dashboardRouter = Router();
 
+// A BOA given one of these pages sees their own institute only.
 dashboardRouter.get(
   "/",
-  requireSuperAdmin,
+  requirePage("dashboard"),
   asyncRoute(async (req, res) => {
     const raw = req.query.college_id;
     if (raw !== undefined && (typeof raw !== "string" || raw.length > 100)) {
       return res.status(422).json({ detail: "college_id must be a single institute id" });
     }
-    const collegeId = raw && raw !== "all" ? raw.trim() : null;
+    const collegeId = boaCollegeOf(req) || (raw && raw !== "all" ? raw.trim() : null);
     try {
       const dashboard = await cachedDashboard(req.app.locals.db, { collegeId });
       return res.json(dashboard);
@@ -34,14 +35,16 @@ dashboardRouter.get(
 
 dashboardRouter.get(
   "/institutes",
-  requireSuperAdmin,
+  requirePage("institutes"),
   asyncRoute(async (req, res) => {
     const { from = "", to = "" } = req.query;
     if (typeof from !== "string" || typeof to !== "string") {
       return res.status(422).json({ detail: "from and to must each be given once" });
     }
     try {
-      return res.json(await cachedInstituteStats(req.app.locals.db, { from, to }));
+      const stats = await cachedInstituteStats(req.app.locals.db, { from, to });
+      const own = boaCollegeOf(req);
+      return res.json(own ? { ...stats, institutes: stats.institutes.filter((row) => String(row.college_id) === own) } : stats);
     } catch (error) {
       if (error instanceof DashboardRangeError) return res.status(422).json({ detail: error.message });
       throw error;
@@ -51,7 +54,7 @@ dashboardRouter.get(
 
 dashboardRouter.get(
   "/escalations",
-  requireSuperAdmin,
+  requirePage("escalations"),
   asyncRoute(async (req, res) => {
     const { week, from, to, college_id: rawCollege } = req.query;
     for (const [name, value] of Object.entries({ week, from, to })) {
@@ -62,7 +65,7 @@ dashboardRouter.get(
     if (rawCollege !== undefined && (typeof rawCollege !== "string" || rawCollege.length > 100)) {
       return res.status(422).json({ detail: "college_id must be a single institute id" });
     }
-    const collegeId = rawCollege && rawCollege !== "all" ? rawCollege.trim() : null;
+    const collegeId = boaCollegeOf(req) || (rawCollege && rawCollege !== "all" ? rawCollege.trim() : null);
     try {
       return res.json(await escalationReport(req.app.locals.db, { week, from, to, collegeId }));
     } catch (error) {

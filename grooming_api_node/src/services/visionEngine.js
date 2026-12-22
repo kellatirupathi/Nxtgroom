@@ -34,6 +34,7 @@ import {
   WomenCloseUpAnswer,
 } from "./womenDetailCheck.js";
 import { requestClaudeStructured } from "./claudeEngine.js";
+import { requestOpenAiStructured } from "./openaiEngine.js";
 import { aiModelInfo, DEFAULT_AI_MODEL } from "./aiModels.js";
 
 const GEMINI_API_ORIGIN = "https://generativelanguage.googleapis.com";
@@ -444,13 +445,16 @@ async function requestGeminiStructured({
 }
 
 /**
- * The grading request for the AI model chosen in Settings -> Config -> AI model. Both models take the same request
- * and give back the same validated answer, so everything after the answer runs the same for either.
+ * The grading request for the AI model chosen in Settings -> Config -> AI model. Every model takes the same request
+ * and gives back the same validated answer, so everything after the answer runs the same for each.
  */
 export function structuredRequester(aiModel = DEFAULT_AI_MODEL) {
   const model = aiModelInfo(aiModel);
   if (model.provider === "claude") {
     return (request) => requestClaudeStructured({ ...request, model: model.id });
+  }
+  if (model.provider === "openai") {
+    return (request) => requestOpenAiStructured({ ...request, model: model.id });
   }
   return requestGeminiStructured;
 }

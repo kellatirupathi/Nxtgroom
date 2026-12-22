@@ -84,7 +84,7 @@ export default function ResetPassword({ token, onDone }: ResetPasswordProps) {
       <div className="bg-white p-6 sm:p-8 rounded-md shadow-xl w-full max-w-md border border-slate-100">
         <div className="flex flex-col items-center mb-6">
           <div className="w-12 h-12 sm:w-14 sm:h-14 mb-3 flex items-center justify-center">
-            <img src="/logo.png" alt="FacultyTrack" className="w-full h-full object-contain" />
+            <img src="/logo.png" alt="NxtTrack" className="w-full h-full object-contain" />
           </div>
           <h1 className="text-xl font-extrabold text-slate-800">{heading}</h1>
           {email && !done && (

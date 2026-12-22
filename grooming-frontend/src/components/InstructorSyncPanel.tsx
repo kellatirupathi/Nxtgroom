@@ -112,7 +112,7 @@ export default function InstructorSyncPanel() {
             Sync Data
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            Import the instructor roster from BigQuery into FacultyTrack.
+            Import the instructor roster from BigQuery into NxtTrack.
           </p>
           <p className="text-xs text-slate-400 mt-1">
             Adds new instructors and updates changed details. Nothing is ever deleted —

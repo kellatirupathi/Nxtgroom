@@ -368,6 +368,8 @@ function resolveDeps(deps = {}) {
     updateInstructor: deps.updateInstructor,
     photoCache: deps.photoCache !== undefined ? deps.photoCache : (deps.fetcher ? null : sharedPhotoCache),
     enrollPhoto: deps.enrollPhoto || enrollReferencePhoto,
+    // A BOA's import: only their own institute's instructors.
+    onlyCollegeId: deps.onlyCollegeId || null,
   };
 }
 
@@ -430,6 +432,13 @@ async function checkRows(db, rows, deps) {
     const errors = [...item.errors];
     const { match } = item;
     if (match.error) errors.push(match.error);
+    if (deps.onlyCollegeId) {
+      if (item.value && String(item.value.college_id) !== deps.onlyCollegeId) {
+        errors.push("Only your own institute's instructors can be imported");
+      } else if (match.existing && String(match.existing.record?.college_id) !== deps.onlyCollegeId) {
+        errors.push(`${match.existing.name || "This instructor"} belongs to another institute`);
+      }
+    }
     if (item.value) {
       if (seenEmails.has(item.value.email)) errors.push(`Email ${item.value.email} appears more than once`);
       if (seenIds.has(item.value.employee_id)) errors.push(`Employee ID ${item.value.employee_id} appears more than once`);

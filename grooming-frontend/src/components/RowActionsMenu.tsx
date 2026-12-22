@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Mail, MoreVertical, Pencil, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { CalendarDays, Mail, MoreHorizontal, Pencil, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
 
 export interface RowAction {
   key: string;
@@ -73,7 +73,7 @@ export default function RowActionsMenu({ label, actions }: RowActionsMenuProps) 
         aria-label={`Actions for ${label}`}
         className="rounded-md border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-50 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
       >
-        <MoreVertical size={16} aria-hidden="true" />
+        <MoreHorizontal size={16} aria-hidden="true" />
       </button>
 
       {open && (

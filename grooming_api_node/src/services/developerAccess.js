@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { idMatch, ROLES } from "../middleware/auth.js";
 import { canDeleteAttendance, getAccessSettings } from "./accessSettings.js";
-import { canOpenPage } from "./pageAccess.js";
+import { canDoAction, canOpenPage } from "./pageAccess.js";
 
-// API keys and webhooks let other systems read and change FacultyTrack data.
+// API keys and webhooks let other systems read and change NxtTrack data.
 //
 // A key or webhook belongs to the account that made it and never reaches more
 // than that account can in the app: a BOA's only ever see their own
@@ -128,6 +128,7 @@ export async function loadOwner(db, email) {
     collegeId,
     hidden_pages: user.hidden_pages,
     granted_pages: user.granted_pages,
+    denied_actions: user.denied_actions,
     ...(typeof user.can_delete_records === "boolean" ? { can_delete_records: user.can_delete_records } : {}),
   };
 }
@@ -141,13 +142,18 @@ export function ownerFromCurrentUser(currentUser) {
     collegeId: currentUser.collegeId ?? null,
     hidden_pages: currentUser.hiddenPages,
     granted_pages: currentUser.grantedPages,
+    denied_actions: currentUser.deniedActions,
     ...(typeof currentUser.can_delete_records === "boolean" ? { can_delete_records: currentUser.can_delete_records } : {}),
   };
 }
 
-// Whether the owner may still do this in the app (role, pages, and for
-// deleting attendance the delete permission). Null when allowed, otherwise why not.
-export async function ownerRefusal(db, owner, resourceKey, action) {
+// The page action a key's call does in the app, by its HTTP method.
+const APP_ACTION = { POST: "add", PUT: "edit", PATCH: "edit", DELETE: "delete" };
+
+// Whether the owner may still do this in the app (role, pages, the page's
+// actions and for deleting attendance the delete permission). Null when
+// allowed, otherwise why not. `method` is the call's HTTP method, when there is one.
+export async function ownerRefusal(db, owner, resourceKey, action, method) {
   const resource = RESOURCES.find((item) => item.key === resourceKey);
   const group = roleGroup(owner?.role);
   if (!resource || !group || !resource.actions[group]?.includes(action)) {
@@ -156,6 +162,10 @@ export async function ownerRefusal(db, owner, resourceKey, action) {
   const page = resource.page[group];
   if (page && resource.pageFor.includes(action) && !canOpenPage(owner, page)) {
     return `The account that owns this key no longer has the page for ${resource.label.toLowerCase()}`;
+  }
+  const appAction = action === "read" ? null : APP_ACTION[method] || (action === "delete" ? "delete" : null);
+  if (page && appAction && !canDoAction(owner, page, appAction)) {
+    return `The account that owns this key may not ${appAction} ${resource.label.toLowerCase()}`;
   }
   if (resourceKey === "attendance" && action === "delete" && !canDeleteAttendance(owner, await getAccessSettings(db))) {
     return "The account that owns this key may not delete attendance records";

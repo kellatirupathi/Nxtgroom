@@ -7,6 +7,7 @@ import {
   DAY_STATUS_OPTIONS,
   dayInstitutes,
   dayReportBasePath,
+  DAY_REPORT_COLUMNS,
   dayReportCsv,
   dayReportFileName,
   filterDayRows,
@@ -17,7 +18,7 @@ import {
 import BrandedLoader from './BrandedLoader';
 import { PagingBar } from './TablePagination';
 import { usePagination } from '../lib/pagination';
-import { useToast } from './useToast';
+import ExportDialog from './ExportDialog';
 
 interface DailyReportPageProps {
   date: string;
@@ -173,7 +174,7 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
   const [search, setSearch] = useState('');
   const [institute, setInstitute] = useState('');
   const [status, setStatus] = useState<DayStatus | ''>('');
-  const toast = useToast();
+  const [exportOpen, setExportOpen] = useState(false);
 
   useEffect(() => {
     let disposed = false;
@@ -232,13 +233,7 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
   const filtered = Boolean(search.trim() || institute || status);
   const empty = count ? 'No instructors match these filters.' : `No check-ins on ${report.date_label}.`;
 
-  const exportCsv = () => {
-    saveCsvFile(dayReportFileName(report.date_label, report.institute), dayReportCsv(rows)).catch((exportError) => {
-      toast.error('Could not export the report', {
-        detail: exportError instanceof Error ? exportError.message : String(exportError),
-      });
-    });
-  };
+  const exportCsv = () => setExportOpen(true);
   const FIELD = 'h-10 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
 
   return (
@@ -247,7 +242,7 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
         <header className="mb-6 flex items-center gap-3">
           <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
           <div className="min-w-0">
-            <p className="text-sm font-extrabold text-slate-800">FacultyTrack</p>
+            <p className="text-sm font-extrabold text-slate-800">NxtTrack</p>
             <p className="text-[11px] font-medium uppercase tracking-widest text-slate-400">Daily report</p>
           </div>
         </header>
@@ -394,6 +389,16 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
       </div>
 
       {photo && <PhotoModal basePath={basePath} target={photo} onClose={() => setPhoto(null)} />}
+
+      <ExportDialog
+        open={exportOpen}
+        title="Export report"
+        defaultName={dayReportFileName(report.date_label, report.institute).replace(/\.csv$/, '')}
+        columns={DAY_REPORT_COLUMNS}
+        note={`${rows.length.toLocaleString('en-IN')} row${rows.length === 1 ? '' : 's'}, with the filters on the page.`}
+        onClose={() => setExportOpen(false)}
+        onExport={({ fileName, columns }) => saveCsvFile(`${fileName}.csv`, dayReportCsv(rows, columns))}
+      />
     </main>
   );
 }

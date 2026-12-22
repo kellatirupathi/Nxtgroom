@@ -111,6 +111,7 @@ test("login preserves the frontend authentication contract", async () => {
       "instructors", "users", "form-responses", "support", "settings",
       "api-keys", "webhooks",
     ],
+    denied_actions: [],
   });
 });
 

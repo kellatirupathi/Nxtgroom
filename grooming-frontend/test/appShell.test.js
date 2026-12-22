@@ -11,7 +11,7 @@ const nav = read('src/components/BottomNav.tsx');
 const mainClasses = [...shell.matchAll(/<main className="([^"]*)"/g)]
   .map((match) => match[1])
   .find((classes) => classes.includes('overflow-auto')) ?? '';
-const [navBar = '', navRail = ''] = [...nav.matchAll(/aria-label="Primary"\s+className="([^"]*)"/g)].map((match) => match[1]);
+const [navBar = '', navRail = ''] = [...nav.matchAll(/aria-label="Primary"\s+className=(?:"([^"]*)"|\{`([^`]*)`\})/g)].map((match) => match[1] ?? match[2]);
 const barCode = nav.slice(0, nav.indexOf('export function NavRail'));
 
 test('the shell is exactly the visible viewport and does not scroll itself', () => {
@@ -112,7 +112,6 @@ test('overlays still cover the bar rather than opening behind it', () => {
     'src/components/PhotoViewer.tsx',
     'src/components/AuditReportModal.tsx',
     'src/components/ForgotPasswordDialog.tsx',
-    'src/components/UserPermissionsModal.tsx',
     'src/components/CameraCapture.tsx',
     'src/components/SearchableSelect.tsx',
     'src/components/DateRangeFilter.tsx',
@@ -123,4 +122,28 @@ test('overlays still cover the bar rather than opening behind it', () => {
       assert.ok(layer >= 40, `${file} sits at ${layer}, below the navigation sheet`);
     }
   }
+});
+
+test('everything clickable shows the hand cursor, and switched-off controls do not', () => {
+  const css = read('src/index.css');
+  assert.match(css, /@layer base \{\s*button:not\(:disabled\),/);
+  for (const selector of ['a[href]', '[role="menuitem"]:not(:disabled)', 'input[type="checkbox"]:not(:disabled)', 'select:not(:disabled)']) {
+    assert.ok(css.includes(selector), selector);
+  }
+  assert.match(css, /button:disabled,[\s\S]*?cursor: not-allowed;/);
+});
+
+test('the sidebar can be hidden from the top bar, and the icon bar takes its place', () => {
+  const bar = read('src/components/TopBar.tsx');
+  assert.match(bar, /aria-label=\{sidebarHidden \? 'Show sidebar' : 'Hide sidebar'\}/);
+  assert.ok(bar.indexOf('onClick={onToggleSidebar}') < bar.indexOf('<PageSearch'), 'the toggle sits left of the search box');
+  assert.match(shell, /\{!sidebarHidden && \(\s*<Sidebar/);
+  assert.match(shell, /onDesktop=\{sidebarHidden\}/);
+  assert.match(nav, /\$\{onDesktop \? '' : 'lg:hidden'\}/);
+});
+
+test('on laptops the icon bar is navy like the sidebar it replaces; tablets keep it white', () => {
+  assert.match(navRail, /\bbg-white\b/);
+  assert.match(navRail, /\blg:bg-\[#0f2a4a\]/);
+  assert.match(nav, /lg:bg-sky-100 lg:text-\[#0f2a4a\]/);
 });

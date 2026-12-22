@@ -22,3 +22,15 @@ test('a closed page leads to the first page left on for the role', () => {
   assert.equal(firstOpenTab(adminTabs, null), 'dashboard');
   assert.equal(firstOpenTab(boaTabs, []), 'more');
 });
+
+test('an action is allowed until the server says it is switched off', async () => {
+  const { canDo, setDeniedActions } = await import('../src/lib/pageAccess.ts');
+  setDeniedActions(null);
+  assert.equal(canDo('institutes', 'delete'), true);
+  setDeniedActions(['institutes:delete', 'instructors:more']);
+  assert.equal(canDo('institutes', 'delete'), false);
+  assert.equal(canDo('institutes', 'add'), true);
+  assert.equal(canDo('instructors', 'more'), false);
+  setDeniedActions([]);
+  assert.equal(canDo('institutes', 'delete'), true);
+});

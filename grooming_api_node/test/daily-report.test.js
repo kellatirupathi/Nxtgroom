@@ -644,14 +644,14 @@ test("the page's photos are that day's listed sessions only", async () => {
 test("the settings, the public page, the mail worker and the scheduler are wired in", async () => {
   const admin = await readFile(new URL("../src/routes/adminRoutes.js", import.meta.url), "utf8");
   for (const route of [
-    'adminRouter.get(\n  "/settings/daily-report",\n  requireSuperAdmin',
-    'adminRouter.put(\n  "/settings/daily-report",\n  requireSuperAdmin',
-    'adminRouter.post(\n  "/settings/daily-report/recipients",\n  requireSuperAdmin',
-    'adminRouter.delete(\n  "/settings/daily-report/recipients/:email",\n  requireSuperAdmin',
+    'adminRouter.get(\n  "/settings/daily-report",\n  requirePage("settings")',
+    'adminRouter.put(\n  "/settings/daily-report",\n  requirePage("settings")',
+    'adminRouter.post(\n  "/settings/daily-report/recipients",\n  requirePage("settings")',
+    'adminRouter.delete(\n  "/settings/daily-report/recipients/:email",\n  requirePage("settings")',
   ]) {
     assert.ok(admin.replaceAll("\r\n", "\n").includes(route), `missing: ${route.split("\n")[1]}`);
   }
-  assert.ok(admin.replaceAll("\r\n", "\n").includes('adminRouter.get(\n  "/settings/daily-report/days",\n  requireSuperAdmin'));
+  assert.ok(admin.replaceAll("\r\n", "\n").includes('adminRouter.get(\n  "/settings/daily-report/days",\n  requirePage("settings")'));
   const reports = (await readFile(new URL("../src/routes/reportRoutes.js", import.meta.url), "utf8")).replaceAll("\r\n", "\n");
   assert.ok(reports.includes('"/daily/:date/:token",\n  publicReportLimiter,'), "the public page is rate limited");
   assert.ok(reports.includes('"/daily/:date/:token/photo/:attendanceId/:kind",\n  publicReportLimiter,'), "so are its photos");
@@ -793,7 +793,7 @@ test("the campus page, its photos, the campus list and the campus emails are wir
   assert.ok(reports.includes("employee_id: instructor.employee_id || null,"), "the instructor report shows the employee ID");
   assert.ok(reports.includes("email: instructor.email || null,"), "and the email");
   const admin = (await readFile(new URL("../src/routes/adminRoutes.js", import.meta.url), "utf8")).replaceAll("\r\n", "\n");
-  assert.ok(admin.includes('adminRouter.get(\n  "/settings/daily-report/days/:date/campuses",\n  requireSuperAdmin'));
+  assert.ok(admin.includes('adminRouter.get(\n  "/settings/daily-report/days/:date/campuses",\n  requirePage("settings")'));
   const mail = await readFile(new URL("../src/services/mailWorker.js", import.meta.url), "utf8");
   assert.match(mail, /"daily_report_campus",/);
   assert.match(mail, /if \(job\.type === "daily_report_campus"\) return deliverCampusDailyReport\(db, job\);/);

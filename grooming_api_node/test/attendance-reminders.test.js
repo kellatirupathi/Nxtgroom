@@ -213,8 +213,8 @@ test("the check-in email asks them to check in", () => {
 
 test("Settings serves the switches, the scheduler runs, the cron call obeys the switch, and a late check-in cancels the email", async () => {
   const admin = (await readFile(new URL("../src/routes/adminRoutes.js", import.meta.url), "utf8")).replaceAll("\r\n", "\n");
-  assert.ok(admin.includes('adminRouter.get(\n  "/settings/attendance-reminders",\n  requireSuperAdmin'));
-  assert.ok(admin.includes('adminRouter.put(\n  "/settings/attendance-reminders",\n  requireSuperAdmin'));
+  assert.ok(admin.includes('adminRouter.get(\n  "/settings/attendance-reminders",\n  requirePage("settings")'));
+  assert.ok(admin.includes('adminRouter.put(\n  "/settings/attendance-reminders",\n  requirePage("settings")'));
   const server = await readFile(new URL("../server.js", import.meta.url), "utf8");
   assert.match(server, /startDailyReportScheduler\(db\),\s*startAttendanceReminderScheduler\(db\),/);
   const reports = await readFile(new URL("../src/routes/reportRoutes.js", import.meta.url), "utf8");

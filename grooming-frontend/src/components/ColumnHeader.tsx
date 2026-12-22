@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Filter } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Filter } from 'lucide-react';
 import type { ColumnSort } from '../lib/tableSort';
 
-// A table header with a sort toggle and a funnel that opens that column's
+// A table header whose name sorts the column when clicked (no sort icon until
+// it is sorted; then a small arrow shows the direction), and a funnel that opens that column's
 // filter in a small panel just below the header. The panel is portalled so a
 // scrolling table cannot clip it; a click outside, Esc or scrolling the page
 // closes it. Date menus inside it open above it (z-[200]).
@@ -34,7 +35,7 @@ export default function ColumnHeader({
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const sorted = Boolean(sortKey) && sort?.key === sortKey;
-  const SortIcon = sorted ? (sort?.direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
+  const SortIcon = sort?.direction === 'asc' ? ArrowUp : ArrowDown;
 
   useLayoutEffect(() => {
     if (!open || !buttonRef.current) return;
@@ -77,10 +78,11 @@ export default function ColumnHeader({
           type="button"
           onClick={() => onSort(sortKey)}
           aria-label={`Sort by ${label} (${sortState})`}
-          className={`inline-flex items-center gap-1 whitespace-nowrap rounded uppercase tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${sorted ? 'text-indigo-700' : 'hover:text-slate-700'}`}
+          title={`Sort by ${label.toLowerCase()}`}
+          className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded uppercase tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${sorted ? 'text-indigo-700' : 'hover:text-slate-800'}`}
         >
           {label}
-          <SortIcon size={12} className={sorted ? '' : 'text-slate-400'} aria-hidden="true" />
+          {sorted && <SortIcon size={12} aria-hidden="true" />}
         </button>
       ) : (
         <span className="whitespace-nowrap">{label}</span>

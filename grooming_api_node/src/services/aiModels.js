@@ -11,11 +11,13 @@ import { getSetting, saveSetting } from "../stores/settingsStore.js";
 
 export const GEMINI_MODEL_ID = "gemini-2.5-flash-lite";
 export const CLAUDE_MODEL_ID = "claude-haiku-5-5";
+export const OPENAI_MODEL_ID = "gpt-6-luna";
 export const DEFAULT_AI_MODEL = GEMINI_MODEL_ID;
 
 export const AI_MODELS = Object.freeze([
   Object.freeze({ id: GEMINI_MODEL_ID, label: "Gemini 2.5 Flash-Lite", company: "Google", provider: "gemini", secret: "GEMINI_API_KEY" }),
   Object.freeze({ id: CLAUDE_MODEL_ID, label: "Claude Haiku 5.5", company: "Anthropic", provider: "claude", secret: "ANTHROPIC_API_KEY" }),
+  Object.freeze({ id: OPENAI_MODEL_ID, label: "GPT-6 Luna", company: "OpenAI", provider: "openai", secret: "OPENAI_API_KEY" }),
 ]);
 
 export const AI_MODEL_IDS = Object.freeze(AI_MODELS.map((model) => model.id));

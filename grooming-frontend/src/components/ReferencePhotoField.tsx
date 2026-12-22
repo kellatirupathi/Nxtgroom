@@ -4,6 +4,7 @@ import { apiFetch } from '../api';
 import { preparePhoto } from '../lib/imageCapture';
 import { validatePhoto, validateSourcePhoto } from '../imageValidation';
 import { useToast } from './useToast';
+import ConfirmDialog from './ConfirmDialog';
 
 export interface ReferencePhotoState {
   has_reference: boolean;
@@ -35,6 +36,7 @@ export default function ReferencePhotoField({
   const [notConfigured, setNotConfigured] = useState(false);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [pendingName, setPendingName] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const toast = useToast();
 
@@ -189,6 +191,7 @@ export default function ReferencePhotoField({
       toast.error('Could not remove the reference photo', { detail: message });
     } finally {
       setBusy(false);
+      setConfirmRemove(false);
     }
   };
 
@@ -283,7 +286,7 @@ export default function ReferencePhotoField({
                   </button>
                   <button
                     type="button"
-                    onClick={handleRemove}
+                    onClick={() => setConfirmRemove(true)}
                     disabled={busy}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold text-rose-700 bg-rose-50 border border-rose-100 hover:bg-rose-100 transition-colors disabled:opacity-50"
                   >
@@ -312,6 +315,17 @@ export default function ReferencePhotoField({
           {error}
         </p>
       )}
+
+      <ConfirmDialog
+        open={confirmRemove}
+        destructive
+        busy={busy}
+        title="Remove reference photo"
+        message="Remove this instructor's reference photo? This cannot be undone."
+        confirmLabel="Remove"
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={() => void handleRemove()}
+      />
     </div>
   );
 }

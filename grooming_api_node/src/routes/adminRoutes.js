@@ -91,7 +91,7 @@ import { appUrl } from "../config/env.js";
 import { aiSettingsView, saveAiSettings, validateAiSettings } from "../services/aiModels.js";
 import { isValidDateKey, localDateKey } from "../services/instructorReports.js";
 import { rateLimit } from "express-rate-limit";
-import { describePageAccess, readPageChanges } from "../services/pageAccess.js";
+import { boaCollegeOf, describePageAccess, readActionChanges, readPageChanges, requirePage } from "../services/pageAccess.js";
 import { instituteEvent } from "../services/webhookEvents.js";
 
 const COLLEGE_ASSIGNMENT_GUARD = "_private_assignment_guard_version";
@@ -441,11 +441,30 @@ function duplicateErrorResponse(error, res, detail) {
   return true;
 }
 
+// A BOA given the Users page manages only their own institute's BOAs, and
+// cannot delete themselves. Null when allowed, otherwise why not.
+async function boaOutOfReach(req, boaId, { self = true } = {}) {
+  const own = boaCollegeOf(req);
+  if (!own) return null;
+  if (!self && String(req.currentUser.referenceId) === String(boaId)) return "You cannot do this to your own account";
+  const boa = await req.app.locals.db.collection("boas").findOne(activeFilter({ _id: idMatch(String(boaId)) }));
+  if (boa && String(boa.college_id) !== own) return "You can only manage your own institute's BOAs";
+  return null;
+}
+
+const otherInstitute = (req, collegeId) => {
+  const own = boaCollegeOf(req);
+  return Boolean(own && collegeId !== undefined && String(collegeId) !== own);
+};
+
 adminRouter.post(
   "/boas",
-  requireSuperAdmin,
+  requirePage("users"),
   validate(boaSchema),
   asyncRoute(async (req, res) => {
+    if (otherInstitute(req, req.validatedBody.college_id)) {
+      return res.status(403).json({ detail: "You can only add BOAs to your own institute" });
+    }
     const hasPassword = Boolean(req.validatedBody.password);
     const passwordHash = hasPassword
       ? await getPasswordHash(req.validatedBody.password)
@@ -486,18 +505,25 @@ adminRouter.post(
 
 adminRouter.get(
   "/boas",
-  requireSuperAdmin,
+  requirePage("users"),
   asyncRoute(async (req, res) => {
-    const rows = await listActiveBoasWithAccounts(req.app.locals.db);
+    const own = boaCollegeOf(req);
+    const rows = (await listActiveBoasWithAccounts(req.app.locals.db))
+      .filter((row) => !own || String(row.college_id) === own);
     return res.json(rows.map(serializeAdminDocument));
   })
 );
 
 adminRouter.put(
   "/boas/:boaId",
-  requireSuperAdmin,
+  requirePage("users"),
   validate(boaUpdateSchema),
   asyncRoute(async (req, res) => {
+    const refusal = await boaOutOfReach(req, req.params.boaId);
+    if (refusal) return res.status(403).json({ detail: refusal });
+    if (otherInstitute(req, req.validatedBody.college_id)) {
+      return res.status(403).json({ detail: "A BOA can only be moved within your own institute" });
+    }
     const passwordHash = req.validatedBody.password
       ? await getPasswordHash(req.validatedBody.password)
       : null;
@@ -532,8 +558,10 @@ adminRouter.put(
 
 adminRouter.delete(
   "/boas/:boaId",
-  requireSuperAdmin,
+  requirePage("users"),
   asyncRoute(async (req, res) => {
+    const refusal = await boaOutOfReach(req, req.params.boaId, { self: false });
+    if (refusal) return res.status(403).json({ detail: refusal });
     const result = await deleteBoaGuarded(req.app.locals.db, req.params.boaId);
     if (result.outcome === "not_found") return res.status(404).json({ detail: "BOA not found" });
     if (result.outcome === "account_unavailable") {
@@ -583,9 +611,12 @@ adminRouter.get(
 
 adminRouter.put(
   "/colleges/:collegeId",
-  requireSuperAdmin,
+  requirePage("institutes"),
   validate(collegeSchema),
   asyncRoute(async (req, res) => {
+    if (otherInstitute(req, req.params.collegeId)) {
+      return res.status(403).json({ detail: "You can only edit your own institute" });
+    }
     let result;
     try {
       result = await updateCollegeGuarded(
@@ -610,8 +641,11 @@ adminRouter.put(
 // "form not filled" email, and on which days (0 = Sunday … 6 = Saturday).
 adminRouter.put(
   "/colleges/:collegeId/form-reminder",
-  requireSuperAdmin,
+  requirePage("institutes"),
   asyncRoute(async (req, res) => {
+    if (otherInstitute(req, req.params.collegeId)) {
+      return res.status(403).json({ detail: "You can only change your own institute's reminders" });
+    }
     const result = validateFormReminder(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
     const saved = await saveFormReminder(req.app.locals.db, req.params.collegeId, result.value, req.currentUser.email);
@@ -639,7 +673,7 @@ adminRouter.delete(
 
 adminRouter.get(
   "/settings/notifications",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const settings = await getNotificationSettings(req.app.locals.db);
     return res.json(settings);
@@ -648,7 +682,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/notifications",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = validateNotificationSettings(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
@@ -681,7 +715,7 @@ adminRouter.post(
 
 adminRouter.get(
   "/settings/rp-recipients",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json({ emails: await getReportRecipients(req.app.locals.db) });
   })
@@ -689,7 +723,7 @@ adminRouter.get(
 
 adminRouter.post(
   "/settings/rp-recipients",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await addReportRecipient(
       req.app.locals.db,
@@ -710,7 +744,7 @@ adminRouter.post(
 
 adminRouter.delete(
   "/settings/rp-recipients/:email",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await removeReportRecipient(
       req.app.locals.db,
@@ -930,9 +964,11 @@ adminRouter.delete(
 
 adminRouter.post(
   "/boas/:id/password",
-  requireSuperAdmin,
+  requirePage("users"),
   validate(setPasswordSchema),
   asyncRoute(async (req, res) => {
+    const refusal = await boaOutOfReach(req, req.params.id);
+    if (refusal) return res.status(403).json({ detail: refusal });
     const db = req.app.locals.db;
     const boa = await db.collection("boas").findOne(
       activeFilter({ _id: idMatch(String(req.params.id)) })
@@ -959,7 +995,7 @@ adminRouter.post(
 
 adminRouter.get(
   "/settings/identification",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const db = req.app.locals.db;
     const [settings, colleges, enrolment] = await Promise.all([
@@ -984,7 +1020,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/identification",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = validateIdentificationSettings(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
@@ -999,7 +1035,7 @@ adminRouter.put(
 
 adminRouter.get(
   "/settings/access",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json(await getAccessSettings(req.app.locals.db));
   })
@@ -1007,7 +1043,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/access",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = validateAccessSettings(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
@@ -1017,7 +1053,7 @@ adminRouter.put(
 
 adminRouter.get(
   "/settings/attendance-reminders",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json(attendanceReminderView(await getAttendanceReminderSettings(req.app.locals.db)));
   })
@@ -1025,7 +1061,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/attendance-reminders",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = validateAttendanceReminders(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
@@ -1035,7 +1071,7 @@ adminRouter.put(
 
 adminRouter.get(
   "/settings/holidays",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json(await listHolidays(req.app.locals.db));
   })
@@ -1043,7 +1079,7 @@ adminRouter.get(
 
 adminRouter.post(
   "/settings/holidays",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await addHoliday(req.app.locals.db, req.body, req.currentUser?.email || null);
     if (!result.ok) return res.status(422).json({ detail: result.detail });
@@ -1053,7 +1089,7 @@ adminRouter.post(
 
 adminRouter.delete(
   "/settings/holidays/:date",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await removeHoliday(req.app.locals.db, String(req.params.date || ""), req.currentUser?.email || null);
     if (!result.ok) return res.status(404).json({ detail: result.detail });
@@ -1076,7 +1112,7 @@ adminRouter.get(
 
 adminRouter.get(
   "/settings/config",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json(await getConfigSettings(req.app.locals.db));
   })
@@ -1084,7 +1120,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/config",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = validateConfigSettings(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
@@ -1094,7 +1130,7 @@ adminRouter.put(
 
 adminRouter.get(
   "/settings/ai",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json(await aiSettingsView(req.app.locals.db));
   })
@@ -1102,7 +1138,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/ai",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = validateAiSettings(req.body);
     if (!result.valid) return res.status(422).json({ detail: result.detail });
@@ -1125,7 +1161,7 @@ function categoryFailure(res, result) {
 
 adminRouter.get(
   "/settings/config/categories",
-  requireSuperAdmin,
+  requirePage("settings", "instructors"),
   asyncRoute(async (req, res) => {
     return res.json(await listInstructorCategories(req.app.locals.db));
   })
@@ -1133,7 +1169,7 @@ adminRouter.get(
 
 adminRouter.post(
   "/settings/config/categories",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await addInstructorCategory(req.app.locals.db, req.body?.name, req.currentUser?.email || null);
     return categoryFailure(res, result) ?? res.status(201).json(result.categories);
@@ -1142,7 +1178,7 @@ adminRouter.post(
 
 adminRouter.put(
   "/settings/config/categories/:name",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await renameInstructorCategory(req.app.locals.db, req.params.name, req.body?.name, req.currentUser?.email || null);
     return categoryFailure(res, result) ?? res.json({ moved: result.moved, categories: result.categories });
@@ -1151,7 +1187,7 @@ adminRouter.put(
 
 adminRouter.delete(
   "/settings/config/categories/:name",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await deleteInstructorCategory(req.app.locals.db, req.params.name, req.currentUser?.email || null);
     return categoryFailure(res, result) ?? res.json(result.categories);
@@ -1169,12 +1205,13 @@ async function findPermissionsUser(db, id) {
 // What a user may do: delete records (BOAs) and which pages they can open.
 // Only the super admin changes pages, and never their own role's.
 function permissionsView(user, settings, viewer) {
+  const deletePermission = describeDeletePermission(user, settings);
   return {
     user_id: String(user._id),
     email: user.email,
     role: user.role,
-    ...describeDeletePermission(user, settings),
-    pages: describePageAccess(user),
+    ...deletePermission,
+    pages: describePageAccess(user, { deleteRecords: deletePermission.can_delete_records }),
     pages_editable: viewer?.role === ROLES.SUPER_ADMIN && user.role !== ROLES.SUPER_ADMIN,
   };
 }
@@ -1201,8 +1238,9 @@ adminRouter.put(
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const changesDelete = Object.prototype.hasOwnProperty.call(body, "can_delete_records");
     const changesPages = Object.prototype.hasOwnProperty.call(body, "pages");
-    if (!changesDelete && !changesPages) {
-      return res.status(422).json({ detail: "Send can_delete_records or pages to change" });
+    const changesActions = Object.prototype.hasOwnProperty.call(body, "actions");
+    if (!changesDelete && !changesPages && !changesActions) {
+      return res.status(422).json({ detail: "Send can_delete_records, pages or actions to change" });
     }
     const value = body.can_delete_records;
     if (changesDelete && value !== null && typeof value !== "boolean") {
@@ -1210,7 +1248,7 @@ adminRouter.put(
         detail: "can_delete_records must be true, false, or null to follow the workspace default",
       });
     }
-    if (changesPages && req.currentUser?.role !== ROLES.SUPER_ADMIN) {
+    if ((changesPages || changesActions) && req.currentUser?.role !== ROLES.SUPER_ADMIN) {
       return res.status(403).json({ detail: "Only the super admin can change which pages a user can open" });
     }
 
@@ -1225,7 +1263,7 @@ adminRouter.put(
     if (user.role !== ROLES.BOA && req.currentUser?.role !== ROLES.SUPER_ADMIN) {
       return res.status(403).json({ detail: "Only the super admin can change an administrator's permissions" });
     }
-    if (changesPages && user.role === ROLES.SUPER_ADMIN) {
+    if ((changesPages || changesActions) && user.role === ROLES.SUPER_ADMIN) {
       return res.status(422).json({ detail: "The super admin can always open every page" });
     }
 
@@ -1236,12 +1274,25 @@ adminRouter.put(
       if (read.error) return res.status(422).json({ detail: read.error });
       ({ hidden, granted } = read);
     }
+    let denied;
+    let deleteRecords;
+    if (changesActions) {
+      const read = readActionChanges(user, body.actions);
+      if (read.error) return res.status(422).json({ detail: read.error });
+      denied = read.denied;
+      deleteRecords = read.canDeleteRecords;
+    }
 
     const set = { updated_at: new Date() };
     const unset = {};
     if (changesDelete) {
       if (value === null) unset.can_delete_records = "";
       else set.can_delete_records = value;
+    }
+    if (typeof deleteRecords === "boolean") set.can_delete_records = deleteRecords;
+    if (changesActions) {
+      if (denied.length) set.denied_actions = denied;
+      else unset.denied_actions = "";
     }
     if (changesPages) {
       if (hidden.length) set.hidden_pages = hidden;
@@ -1260,6 +1311,8 @@ adminRouter.put(
       updated.hidden_pages = hidden;
       updated.granted_pages = granted;
     }
+    if (typeof deleteRecords === "boolean") updated.can_delete_records = deleteRecords;
+    if (changesActions) updated.denied_actions = denied;
     const settings = await getAccessSettings(db);
     return res.json(permissionsView(updated, settings, req.currentUser));
   })
@@ -1267,7 +1320,7 @@ adminRouter.put(
 
 adminRouter.get(
   "/settings/daily-report",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json(dailyReportSettingsView(await getDailyReportSettings(req.app.locals.db)));
   })
@@ -1275,7 +1328,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/daily-report",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await saveDailyReportSchedule(req.app.locals.db, req.body || {}, req.currentUser.email);
     if (!result.ok) return res.status(422).json({ detail: result.detail });
@@ -1285,7 +1338,7 @@ adminRouter.put(
 
 adminRouter.get(
   "/settings/daily-report/days",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const month = typeof req.query.month === "string" && req.query.month
       ? req.query.month
@@ -1300,7 +1353,7 @@ adminRouter.get(
 
 adminRouter.get(
   "/settings/daily-report/days/:date/campuses",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const date = String(req.params.date || "");
     if (!isValidDateKey(date)) return res.status(422).json({ detail: "Choose a valid date." });
@@ -1311,7 +1364,7 @@ adminRouter.get(
 
 adminRouter.post(
   "/settings/daily-report/recipients",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await addDailyReportRecipient(req.app.locals.db, req.body?.email, req.currentUser.email);
     if (!result.ok) {
@@ -1328,7 +1381,7 @@ adminRouter.post(
 
 adminRouter.delete(
   "/settings/daily-report/recipients/:email",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     const result = await removeDailyReportRecipient(
       req.app.locals.db,
@@ -1342,7 +1395,7 @@ adminRouter.delete(
 
 adminRouter.get(
   "/settings/rp-recipients/events",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     return res.json(await getRecipientEvents(req.app.locals.db));
   })
@@ -1350,7 +1403,7 @@ adminRouter.get(
 
 adminRouter.put(
   "/settings/rp-recipients/events",
-  requireSuperAdmin,
+  requirePage("settings"),
   asyncRoute(async (req, res) => {
     for (const key of ["checkin_enabled", "checkout_enabled"]) {
       if (key in req.body && typeof req.body[key] !== "boolean") {

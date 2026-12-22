@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Headset, Loader2, Plus, X } from 'lucide-react';
 import { useToast } from '../useToast';
+import ConfirmDialog from '../ConfirmDialog';
 import { fetchSupportEmails, saveSupportEmails } from '../../lib/supportTickets';
 
 const EMAIL_PATTERN = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -16,6 +17,7 @@ export default function SupportEmailSettings() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -130,7 +132,7 @@ export default function SupportEmailSettings() {
                   type="button"
                   aria-label={`Remove ${email}`}
                   disabled={saving}
-                  onClick={() => void save(emails.filter((item) => item !== email), `${email} removed`)}
+                  onClick={() => setRemoving(email)}
                   className="flex h-6 w-6 items-center justify-center rounded-full text-indigo-500 hover:bg-indigo-100 hover:text-indigo-800 disabled:opacity-50"
                 >
                   <X size={14} aria-hidden="true" />
@@ -140,6 +142,20 @@ export default function SupportEmailSettings() {
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        destructive
+        busy={saving}
+        title="Remove support email"
+        message={`Remove ${removing ?? 'this email'}? It will stop getting new ticket emails.`}
+        confirmLabel="Remove"
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return;
+          void save(emails.filter((item) => item !== removing), `${removing} removed`).then(() => setRemoving(null));
+        }}
+      />
     </section>
   );
 }

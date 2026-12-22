@@ -222,8 +222,12 @@ export const ESCALATION_CSV_COLUMNS = [
   'Check-out Report',
 ] as const;
 
-export function escalationCsv(rows: EscalationRow[], range: PeriodRange, origin: string): string {
+export function escalationCsv(rows: EscalationRow[], range: PeriodRange, origin: string, columns?: ReadonlyArray<string>): string {
   const link = (path: string | null) => (path ? `${origin}${path}` : '');
+  // Positions of the chosen columns, in their usual order.
+  const keep = ESCALATION_CSV_COLUMNS
+    .map((title, index) => (!columns || columns.includes(title) ? index : -1))
+    .filter((index) => index >= 0);
   const lines = rows.map((row) => [
     rangeLabel(range.from, range.to),
     row.name,
@@ -238,8 +242,8 @@ export function escalationCsv(rows: EscalationRow[], range: PeriodRange, origin:
     row.check_out_status ? (VERDICT_LABELS[row.check_out_status] || row.check_out_status) : 'No check-out',
     link(rowReportPath(row, 'checkin')),
     link(rowReportPath(row, 'checkout')),
-  ].map(csvCell).join(','));
-  return [ESCALATION_CSV_COLUMNS.join(','), ...lines].join('\r\n');
+  ].filter((_cell, index) => keep.includes(index)).map(csvCell).join(','));
+  return [keep.map((index) => ESCALATION_CSV_COLUMNS[index]).join(','), ...lines].join('\r\n');
 }
 
 export function escalationFileName({ from, to }: PeriodRange): string {
