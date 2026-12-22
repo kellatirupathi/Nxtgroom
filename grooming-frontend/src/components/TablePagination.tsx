@@ -1,6 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { PAGE_SIZES, pageSlots } from '../lib/pagination';
+import { PAGE_SIZES, pageSlots, type Paging } from '../lib/pagination';
+
+interface PagingBarProps {
+  paging: Paging;
+  /** The table or list to bring back to its top after the page or page size changes. */
+  scrollRef?: RefObject<HTMLElement | null>;
+  className?: string;
+  pageSizes?: readonly number[];
+  loadingMore?: boolean;
+}
+
+/** The pagination bar for a `usePagination` result. */
+export function PagingBar({ paging, scrollRef, className, pageSizes, loadingMore }: PagingBarProps) {
+  const toTop = () => {
+    const element = scrollRef?.current;
+    if (!element) return;
+    element.scrollTop = 0; // a table that scrolls inside its own box
+    if (element.getBoundingClientRect().top < 0) element.scrollIntoView({ block: 'start' });
+  };
+  return (
+    <TablePagination
+      page={paging.page}
+      pageSize={paging.pageSize}
+      total={paging.total}
+      onPageChange={(page) => { paging.setPage(page); toTop(); }}
+      onPageSizeChange={(size) => { paging.setPageSize(size); toTop(); }}
+      className={className}
+      pageSizes={pageSizes}
+      loadingMore={loadingMore}
+    />
+  );
+}
 
 interface TablePaginationProps {
   page: number;
@@ -10,9 +41,22 @@ interface TablePaginationProps {
   onPageSizeChange: (size: number) => void;
   /** Extra classes for the bar, such as a top border inside a table card. */
   className?: string;
+  /** Choices in the rows-per-page menu, when the server allows fewer than the default ones. */
+  pageSizes?: readonly number[];
+  /** True while the rest of the rows are still arriving after the first page. */
+  loadingMore?: boolean;
 }
 
-export default function TablePagination({ page, pageSize, total, onPageChange, onPageSizeChange, className = '' }: TablePaginationProps) {
+export default function TablePagination({
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  onPageSizeChange,
+  className = '',
+  pageSizes = PAGE_SIZES,
+  loadingMore = false,
+}: TablePaginationProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -55,7 +99,7 @@ export default function TablePagination({ page, pageSize, total, onPageChange, o
           </button>
           {menuOpen && (
             <div role="menu" aria-label="Rows per page" className="absolute bottom-full left-0 z-30 mb-1.5 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-              {PAGE_SIZES.map((size) => (
+              {pageSizes.map((size) => (
                 <button
                   key={size}
                   type="button"
@@ -75,7 +119,8 @@ export default function TablePagination({ page, pageSize, total, onPageChange, o
           )}
         </div>
         <p className="text-sm text-slate-500" aria-live="polite">
-          Showing {first.toLocaleString()}–{last.toLocaleString()} of {total.toLocaleString()}
+          Showing {first.toLocaleString()}–{last.toLocaleString()} of {total.toLocaleString()}{loadingMore ? '+' : ''}
+          {loadingMore && <span className="text-slate-400"> · loading the rest…</span>}
         </p>
       </div>
 

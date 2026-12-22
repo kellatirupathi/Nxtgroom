@@ -329,11 +329,15 @@ export async function apiFetchAllPages<T = unknown>(
     idKey = '_id',
     cacheMs,
     signal,
+    firstPageSize = pageSize,
+    onFirstPage,
     ...requestOptions
   } = options;
 
-  if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
-    throw new TypeError(`pageSize must be an integer between 1 and ${MAX_PAGE_SIZE}.`);
+  for (const [name, size] of [['pageSize', pageSize], ['firstPageSize', firstPageSize]] as const) {
+    if (!Number.isSafeInteger(size) || size < 1 || size > MAX_PAGE_SIZE) {
+      throw new TypeError(`${name} must be an integer between 1 and ${MAX_PAGE_SIZE}.`);
+    }
   }
   if (!Number.isSafeInteger(maxItems) || maxItems < 1) {
     throw new TypeError('maxItems must be a positive integer.');
@@ -344,14 +348,15 @@ export async function apiFetchAllPages<T = unknown>(
   let offset = 0;
 
   for (;;) {
-    const pagePath = paginatedPath(path, pageSize, offset);
+    const limit = offset === 0 ? firstPageSize : pageSize;
+    const pagePath = paginatedPath(path, limit, offset);
     const page = cacheMs === undefined
       ? await apiFetch<unknown>(pagePath, { ...requestOptions, signal })
       : await apiFetchCached<unknown>(pagePath, { ...requestOptions, signal, cacheMs });
     if (!Array.isArray(page)) {
       throw new ApiError('The server returned an invalid paginated response. Please try again.');
     }
-    if (page.length > pageSize) {
+    if (page.length > limit) {
       throw new ApiError('The server returned an oversized page. Please try again.');
     }
 
@@ -373,10 +378,11 @@ export async function apiFetchAllPages<T = unknown>(
       added += 1;
     }
 
-    if (page.length < pageSize) return items;
+    if (page.length < limit) return items;
     if (added === 0) {
       throw new ApiError('Pagination did not make progress. Please refresh and try again.');
     }
+    if (offset === 0 && onFirstPage && !signal?.aborted) onFirstPage([...items]);
     offset += page.length;
   }
 }

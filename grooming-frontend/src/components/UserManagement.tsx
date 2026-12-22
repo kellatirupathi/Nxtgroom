@@ -8,7 +8,9 @@ import { nextColumnSort, sortRows, textMatches, uniqueValues, type ColumnSort } 
 import UserPermissionsModal from './UserPermissionsModal';
 import ConfirmDialog from './ConfirmDialog';
 import SearchableSelect from './SearchableSelect';
+import { PagingBar } from './TablePagination';
 import { useToast } from './useToast';
+import { usePagination } from '../lib/pagination';
 import { useLocation } from '../lib/useLocation';
 import { closeChildPath, dialogPath, dialogRouteFromPath, goToPath, openChildPath, pathForTab, TABS, type DialogRoute } from '../routes';
 import type { AdminUser, Boa, College, Role } from '../types';
@@ -515,6 +517,11 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
     !mobileTerm || [row.name, row.email, row.collegeName, row.employeeId]
       .some((value) => String(value || '').toLowerCase().includes(mobileTerm))
   ));
+  // 50 rows a page by default; back to page 1 when the filters, sort, search or tab change.
+  const tablePaging = usePagination(tableRows, JSON.stringify([columnFilters, sort]));
+  const mobilePaging = usePagination(mobileRows, JSON.stringify([mobileSearch, userTab]));
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const mobileListRef = useRef<HTMLUListElement | null>(null);
 
   return (
     <section className="w-full flex flex-col h-full" aria-labelledby="users-title">
@@ -618,8 +625,8 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
           <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-medium text-slate-500">No users found.</p>
         ) : (
           <>
-            <ul className="overflow-hidden rounded-[18px] border border-slate-200 bg-white" aria-label="Users">
-              {mobileRows.map((row, index) => {
+            <ul ref={mobileListRef} className="scroll-mt-4 overflow-hidden rounded-[18px] border border-slate-200 bg-white" aria-label="Users">
+              {mobilePaging.pageRows.map((row, index) => {
                 const parts = String(row.name || row.email || '?').trim().split(/\s+/);
                 const initials = `${parts[0]?.[0] || '?'}${parts.length > 1 ? parts[parts.length - 1][0] : ''}`.toUpperCase();
                 const detail = row.kind === 'boa'
@@ -638,6 +645,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
                 );
               })}
             </ul>
+            <PagingBar paging={mobilePaging} scrollRef={mobileListRef} className="mt-3 rounded-xl border border-slate-200 bg-white" />
             <p className="mx-1 mt-3 text-[13px] leading-relaxed text-slate-500">
               Use the ⋮ menu to edit a person, reset their password or change what they can delete.
             </p>
@@ -645,7 +653,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
         )}
       </div>
 
-      <div className="hidden md:flex bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden flex-1 flex-col">
+      <div className="hidden md:flex bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden flex-1 flex-col scroll-mt-4" ref={tableCardRef}>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -663,7 +671,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
                 <tr><td colSpan={6} className="p-8 text-center text-slate-400 font-medium">Loading users…</td></tr>
               ) : tableRows.length === 0 ? (
                 <tr><td colSpan={6} className="p-8 text-center text-slate-400 font-medium">{columnFiltersActive ? 'No users match these filters.' : 'No users found.'}</td></tr>
-              ) : tableRows.map((row) => (
+              ) : tablePaging.pageRows.map((row) => (
                 <tr key={`${row.kind}-${row.id}`} className="hover:bg-slate-50 transition-colors">
                   <td className="p-4 font-bold text-slate-800">{row.name}</td>
                   <td className="p-4"><RoleTag role={row.role} /></td>
@@ -678,6 +686,7 @@ export default function UserManagement({ currentRole, currentEmail }: UserManage
             </tbody>
           </table>
         </div>
+        {!loading && <PagingBar paging={tablePaging} scrollRef={tableCardRef} className="mt-auto border-t border-slate-200" />}
       </div>
 
       <ConfirmDialog

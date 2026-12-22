@@ -3,7 +3,9 @@ import { Building2, Edit2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { apiFetch, apiFetchCached, apiJson, invalidateCache, readStale } from '../api';
 import ConfirmDialog from './ConfirmDialog';
 import InstituteFormDialog from './InstituteFormDialog';
+import { PagingBar } from './TablePagination';
 import { useToast } from './useToast';
+import { usePagination } from '../lib/pagination';
 import { useLocation } from '../lib/useLocation';
 import { closeChildPath, dialogPath, dialogRouteFromPath, goToPath, openChildPath } from '../routes';
 import type { College } from '../types';
@@ -25,6 +27,8 @@ export default function CollegeManagement() {
   const [confirmTarget, setConfirmTarget] = useState<College | null>(null);
   const [syncing, setSyncing] = useState(false);
   const hasRowsRef = useRef(colleges.length > 0);
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const paging = usePagination(colleges, '');
   const toast = useToast();
   const { pathname } = useLocation();
 
@@ -180,7 +184,7 @@ export default function CollegeManagement() {
 
       {error && <div role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>}
 
-      <div className="bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden flex-1 flex flex-col">
+      <div ref={tableCardRef} className="scroll-mt-4 bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden flex-1 flex flex-col">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-0 md:min-w-[700px]">
             <thead><tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider"><th className="p-4 hidden lg:table-cell">Institute ID</th><th className="p-4">Name</th><th className="p-4 hidden sm:table-cell">Location</th><th className="p-4 text-right">Actions</th></tr></thead>
@@ -189,7 +193,7 @@ export default function CollegeManagement() {
                 <tr><td colSpan={4} className="p-8 text-center text-slate-400 font-medium">Loading institutes…</td></tr>
               ) : colleges.length === 0 ? (
                 <tr><td colSpan={4} className="p-8 text-center text-slate-400 font-medium">No institutes found. Sync from BigQuery or add one to get started.</td></tr>
-              ) : colleges.map((college) => (
+              ) : paging.pageRows.map((college) => (
                 <tr key={college._id} className="hover:bg-slate-50 transition-colors">
                   <td className="p-4 text-xs font-mono text-slate-400 hidden lg:table-cell">{college._id}</td>
                   <td className="p-4 font-bold text-slate-800">
@@ -208,6 +212,7 @@ export default function CollegeManagement() {
             </tbody>
           </table>
         </div>
+        {!loading && <PagingBar paging={paging} scrollRef={tableCardRef} className="mt-auto border-t border-slate-200" />}
       </div>
 
       <InstituteFormDialog

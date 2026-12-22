@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Database, RefreshCw, Search, TriangleAlert } from 'lucide-react';
 import { apiFetch, apiJson, invalidateCache } from '../api';
+import { PagingBar } from './TablePagination';
 import { useToast } from './useToast';
+import { usePagination } from '../lib/pagination';
 import { readQueryParam, writeQueryParams } from '../routes';
 
 const SYNC_PATH = '/api/v2/settings/instructor-sync';
@@ -96,6 +98,10 @@ export default function InstructorSyncPanel() {
       row.instructor_category,
     ].some((value) => String(value ?? '').toLowerCase().includes(term)));
   }, [state, search]);
+  const paging = usePagination(rows, search);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const loadedCount = state?.records?.length ?? 0;
+  const storedCount = state?.record_count ?? 0;
 
   return (
     <section className="flex flex-col h-full" aria-labelledby="sync-title">
@@ -169,7 +175,7 @@ export default function InstructorSyncPanel() {
       </div>
 
       <div className="bg-white rounded-md border border-slate-200 overflow-hidden flex-1 flex flex-col min-h-0">
-        <div className="overflow-auto">
+        <div ref={tableScrollRef} className="overflow-auto">
           <table className="w-full text-left border-collapse md:min-w-[720px]">
             <thead className="sticky top-0 bg-slate-50 z-10">
               <tr className="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -191,7 +197,7 @@ export default function InstructorSyncPanel() {
                       : 'No data yet. Run a sync to import the roster.'}
                   </td>
                 </tr>
-              ) : rows.map((row) => (
+              ) : paging.pageRows.map((row) => (
                 <tr key={row._id} className="hover:bg-slate-50 transition-colors">
                   <td className="p-3 text-xs font-mono text-slate-500 hidden md:table-cell">{row.instructor_user_id || '--'}</td>
                   <td className="p-3 text-sm font-bold text-slate-800">
@@ -208,11 +214,12 @@ export default function InstructorSyncPanel() {
             </tbody>
           </table>
         </div>
+        {!loading && <PagingBar paging={paging} scrollRef={tableScrollRef} className="border-t border-slate-200" />}
       </div>
 
-      {rows.length > 0 && (
+      {loadedCount < storedCount && (
         <p className="mt-2 text-xs text-slate-400">
-          Showing {rows.length.toLocaleString()} of {(state?.record_count ?? 0).toLocaleString()} instructors.
+          Only the first {loadedCount.toLocaleString()} of {storedCount.toLocaleString()} synced instructors are listed here.
         </p>
       )}
     </section>

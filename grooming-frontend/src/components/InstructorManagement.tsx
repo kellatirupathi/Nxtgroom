@@ -10,7 +10,9 @@ import ColumnHeader, { OptionsFilter, TextFilter } from './ColumnHeader';
 import { nextColumnSort, sortRows, textMatches, uniqueValues, type ColumnSort } from '../lib/tableSort';
 import { instructorRoleOptions } from '../instructorRoles';
 import SearchableSelect from './SearchableSelect';
+import { PagingBar } from './TablePagination';
 import { useToast } from './useToast';
+import { FIRST_PAGE_SIZE, usePagination } from '../lib/pagination';
 import { CATEGORIES_PATH, categoryOptions, inUseCategories, type InstructorCategory } from '../lib/instructorCategories';
 import { recordsPagePath } from '../lib/instructorRecords';
 import { useLocation } from '../lib/useLocation';
@@ -88,6 +90,7 @@ export default function InstructorManagement() {
     Array.isArray(cachedColleges) ? cachedColleges : [],
   );
   const [loading, setLoading] = useState(!Array.isArray(cachedInstructors));
+  const [loadingMore, setLoadingMore] = useState(false);
   const [fetched, setFetched] = useState(false);
   const [categories, setCategories] = useState<string[] | null>(
     Array.isArray(cachedCategories) ? cachedCategories.map((category) => category.name) : null,
@@ -124,9 +127,16 @@ export default function InstructorManagement() {
     try {
       const [instructorData, collegeData] = await Promise.all([
         apiFetchAllPages<Instructor>(INSTRUCTORS_PATH, {
+          firstPageSize: FIRST_PAGE_SIZE,
           pageSize: 1_000,
           cacheMs: 15_000,
           signal,
+          // Show the first rows at once; the rest keep loading. A fuller list already on screen stays.
+          onFirstPage: (rows) => {
+            setInstructors((current) => (current.length >= rows.length ? current : rows as Instructor[]));
+            setLoading(false);
+            setLoadingMore(true);
+          },
         }),
         apiFetchCached<College[]>('/api/v2/colleges', { signal }),
       ]);
@@ -140,6 +150,7 @@ export default function InstructorManagement() {
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
+        setLoadingMore(false);
         setFetched(true);
       }
     }
@@ -410,6 +421,11 @@ export default function InstructorManagement() {
   const mobileInstructors = filteredInstructors.filter((ins) => (
     quickFilter === 'no_face' ? !ins.face_count : quickFilter === 'no_gender' ? genderMissing(ins) : true
   ));
+  // 50 rows a page by default; back to page 1 when the search, filters or sort change.
+  const tablePaging = usePagination(tableInstructors, JSON.stringify([search, columnFilters, sort]));
+  const mobilePaging = usePagination(mobileInstructors, JSON.stringify([search, quickFilter]));
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const mobileListRef = useRef<HTMLUListElement | null>(null);
   const instituteCount = new Set(instructors.map((ins) => String(ins.college_id || '')).filter(Boolean)).size;
   const quickChips: ReadonlyArray<{ value: QuickFilter; label: string; count?: number; dot?: string }> = [
     { value: 'all', label: 'All' },
@@ -524,8 +540,9 @@ export default function InstructorManagement() {
         ) : mobileInstructors.length === 0 ? (
           <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-medium text-slate-500">No instructors found.</p>
         ) : (
-          <ul className="mb-24 overflow-hidden rounded-[18px] border border-slate-200 bg-white" aria-label="Instructors">
-            {mobileInstructors.map((ins, index) => {
+          <div className="mb-24">
+          <ul ref={mobileListRef} className="scroll-mt-4 overflow-hidden rounded-[18px] border border-slate-200 bg-white" aria-label="Instructors">
+            {mobilePaging.pageRows.map((ins, index) => {
               const enrolled = Boolean(ins.face_count);
               const institute = instituteFor(ins);
               return (
@@ -576,6 +593,8 @@ export default function InstructorManagement() {
               );
             })}
           </ul>
+          <PagingBar paging={mobilePaging} scrollRef={mobileListRef} loadingMore={loadingMore} className="mt-3 rounded-xl border border-slate-200 bg-white" />
+          </div>
         )}
         <button
           type="button"
@@ -587,7 +606,7 @@ export default function InstructorManagement() {
         </button>
       </div>
 
-      <div className="hidden md:flex bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden flex-1 flex-col">
+      <div className="hidden md:flex bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden flex-1 flex-col scroll-mt-4" ref={tableCardRef}>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -613,7 +632,7 @@ export default function InstructorManagement() {
                   </td>
                 </tr>
               ) : (
-                tableInstructors.map(ins => (
+                tablePaging.pageRows.map(ins => (
                   <tr key={ins._id} className="hover:bg-slate-50 transition-colors group">
                     <td className="p-4 font-bold text-slate-800">
                       <span className="flex items-center gap-1.5">
@@ -669,6 +688,7 @@ export default function InstructorManagement() {
             </tbody>
           </table>
         </div>
+        {!loading && <PagingBar paging={tablePaging} scrollRef={tableCardRef} loadingMore={loadingMore} className="mt-auto border-t border-slate-200" />}
       </div>
 
       {showModal && (

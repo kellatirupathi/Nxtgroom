@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 export const PAGE_SIZES = [50, 100, 200, 500] as const;
 const DEFAULT_PAGE_SIZE = 50;
+/** How many rows a list asks the server for first, so one full page shows while the rest load. */
+export const FIRST_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /**
  * One page of `rows`. The page goes back to 1 whenever `resetKey` changes (new
@@ -33,6 +35,8 @@ export function usePagination<T>(rows: readonly T[], resetKey: string) {
     },
   };
 }
+
+export type Paging = Pick<ReturnType<typeof usePagination>, 'page' | 'pageSize' | 'total' | 'setPage' | 'setPageSize'>;
 
 export type PageSlot = number | 'gap-start' | 'gap-end';
 

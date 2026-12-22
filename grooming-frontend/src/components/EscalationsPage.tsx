@@ -31,6 +31,8 @@ import {
 import { useLocation } from '../lib/useLocation';
 import { closeChildPath, currentPathWith, openChildPath, readQueryParam, writeQueryParams } from '../routes';
 import PhotoViewer from './PhotoViewer';
+import { PagingBar } from './TablePagination';
+import { usePagination } from '../lib/pagination';
 import { useToast } from './useToast';
 
 const FIELD = 'h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
@@ -243,6 +245,8 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
     [report, search, college, weekday],
   );
   const people = useMemo(() => groupByPerson(rows), [rows]);
+  const paging = usePagination(people, JSON.stringify([range.from, range.to, search, college, weekday]));
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
   const openPerson = useMemo(
     () => (openId ? groupByPerson((report?.rows ?? []).filter((row) => row.instructor_id === openId))[0] ?? null : null),
     [openId, report],
@@ -392,7 +396,8 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white shadow-sm">
+      <div ref={tableCardRef} className="scroll-mt-4 overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-x-auto">
         <table className="w-full text-left text-sm md:min-w-[720px]">
           <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
             <tr>
@@ -407,7 +412,7 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
               : loading ? emptyRow('Loading escalations…')
                 : !report?.rows.length ? emptyRow('Nobody was escalated in these dates.')
                   : !people.length ? emptyRow('No escalations match the selected filters.')
-                    : people.map((person) => (
+                    : paging.pageRows.map((person) => (
                       <tr
                         key={person.instructor_id}
                         onClick={() => setOpenId(person.instructor_id)}
@@ -449,6 +454,8 @@ export default function EscalationsPage({ onBack }: { onBack: () => void }) {
                     ))}
           </tbody>
         </table>
+      </div>
+      {!problem && !loading && <PagingBar paging={paging} scrollRef={tableCardRef} className="border-t border-slate-200" />}
       </div>
 
       {openPerson && (

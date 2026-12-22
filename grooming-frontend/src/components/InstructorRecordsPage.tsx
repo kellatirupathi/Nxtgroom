@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CalendarDays, CheckCircle2, CircleAlert, Clock, FileText, Image as ImageIcon, LogOut, TriangleAlert, XCircle } from 'lucide-react';
 import { apiFetch, apiFetchAllPages, apiFetchCached, readStale } from '../api';
 import { checkoutDateTimeLabel, formatAttendanceTime, localDateValue } from '../attendanceFilters';
@@ -26,6 +26,8 @@ import { closeChildPath, goToPath, writeQueryParams } from '../routes';
 import { normalizeAttendanceStatus } from '../status';
 import type { AttendanceRecord, College, Instructor } from '../types';
 import PhotoViewer from './PhotoViewer';
+import { PagingBar } from './TablePagination';
+import { usePagination } from '../lib/pagination';
 
 const INSTRUCTORS_PATH = '/api/v2/instructors?include_feedback=false';
 const FIELD = 'h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
@@ -136,6 +138,8 @@ function RecordsTable({ instructor }: { instructor: RecordsInstructor }) {
   };
 
   const summary = summarizeRecords(records);
+  const paging = usePagination(records, JSON.stringify([instructor.id, range.from, range.to]));
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const empty = problem ? 'Choose the dates to show.' : loading ? 'Loading records…' : error ? '' : 'No check-ins in these dates.';
 
   return (
@@ -169,13 +173,13 @@ function RecordsTable({ instructor }: { instructor: RecordsInstructor }) {
       {problem && <div role="alert" className="mx-4 mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">{problem}</div>}
       {!problem && error && <div role="alert" className="mx-4 mt-3 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">{error}</div>}
 
-      <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto px-4 py-3">
         {problem || loading || !records.length ? (
           empty && <p className="p-8 text-center text-sm text-slate-400">{empty}</p>
         ) : (
           <>
             <ul className="flex flex-col gap-3 md:hidden">
-              {records.map((record) => (
+              {paging.pageRows.map((record) => (
                 <li key={record._id} className="rounded-md border border-slate-200 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-slate-800">{recordDayLabel(recordDay(record))}</span>
@@ -211,7 +215,7 @@ function RecordsTable({ instructor }: { instructor: RecordsInstructor }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 align-top">
-                {records.map((record) => (
+                {paging.pageRows.map((record) => (
                   <tr key={record._id}>
                     <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-800">{recordDayLabel(recordDay(record))}</td>
                     <td className="px-3 py-3">
@@ -230,6 +234,7 @@ function RecordsTable({ instructor }: { instructor: RecordsInstructor }) {
                 ))}
               </tbody>
             </table>
+            <PagingBar paging={paging} scrollRef={scrollRef} className="mt-3 rounded-md border border-slate-200 bg-white" />
           </>
         )}
       </div>

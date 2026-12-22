@@ -98,7 +98,8 @@ test('the full-day page has the asked-for columns, two photo icons and two repor
   for (const gone of ['HalfStatuses', '>Check-in</dt>', '>Check-out</dt>']) {
     assert.ok(!page.includes(gone), gone);
   }
-  assert.match(page, /const rows = filterDayRows\(report\.rows, \{ search, institute, status \}\);/);
+  assert.match(page, /const rows = filterDayRows\(report\?\.rows \?\? \[\], \{ search, institute, status \}\);/);
+  assert.match(page, /const paging = usePagination\(rows, /);
   assert.match(page, /aria-label="Search instructor name"/);
   assert.match(page, /<option value="">All institutes<\/option>/);
   assert.match(page, /<option value="">All statuses<\/option>/);

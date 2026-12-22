@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { apiFetch } from '../api';
 import CollegeEnrolmentList from './CollegeEnrolmentList';
+import { PagingBar } from './TablePagination';
 import { useToast } from './useToast';
+import { usePagination } from '../lib/pagination';
 import { useLocation } from '../lib/useLocation';
 import { closeChildPath, currentPathWith, openChildPath, readQueryParam, writeQueryParams } from '../routes';
 import type { IdentificationSettings } from '../types';
@@ -47,6 +49,16 @@ export default function IdentificationSettingsSection() {
     return () => controller.abort();
   }, [load]);
 
+  const term = search.trim().toLowerCase();
+  const allColleges = settings?.colleges ?? [];
+  const visibleColleges = term
+    ? allColleges.filter((college) => (
+        String(college.college_name || '').toLowerCase().includes(term)
+      ))
+    : allColleges;
+  const paging = usePagination(visibleColleges, search);
+  const tableRef = useRef<HTMLDivElement | null>(null);
+
   if (loading) {
     return (
       <div className="bg-white rounded-md shadow-sm border border-slate-200 p-6">
@@ -74,13 +86,6 @@ export default function IdentificationSettingsSection() {
     );
   }
 
-  const term = search.trim().toLowerCase();
-  const visibleColleges = term
-    ? settings.colleges.filter((college) => (
-        String(college.college_name || '').toLowerCase().includes(term)
-      ))
-    : settings.colleges;
-
   return (
     <div className="bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden">
       <div className="p-3 border-b border-slate-100">
@@ -97,7 +102,7 @@ export default function IdentificationSettingsSection() {
         </div>
       </div>
 
-      <div className="overflow-x-auto overscroll-x-contain">
+      <div ref={tableRef} className="scroll-mt-4 overflow-x-auto overscroll-x-contain">
         <table className="w-full text-left border-collapse table-fixed">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -116,7 +121,7 @@ export default function IdentificationSettingsSection() {
                 </td>
               </tr>
             ) : (
-              visibleColleges.map((college) => (
+              paging.pageRows.map((college) => (
                 <tr
                   key={college.college_id}
                   onClick={() => setOpenCollege({
@@ -142,6 +147,7 @@ export default function IdentificationSettingsSection() {
           </tbody>
         </table>
       </div>
+      <PagingBar paging={paging} scrollRef={tableRef} className="border-t border-slate-200" />
     </div>
   );
 }

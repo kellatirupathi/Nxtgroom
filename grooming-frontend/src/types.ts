@@ -270,6 +270,10 @@ export interface PaginatedOptions extends ApiRequestOptions {
   pageSize?: number;
   maxItems?: number;
   cacheMs?: number;
+  /** Size of the first request only, so a table can show its first rows early. Defaults to `pageSize`. */
+  firstPageSize?: number;
+  /** Called with the first page when more pages follow; not called when one page holds everything. */
+  onFirstPage?: (items: unknown[]) => void;
 }
 
 export type DashboardStatusKey = 'compliant' | 'unassessed' | 'non_compliant' | 'pending' | 'error';

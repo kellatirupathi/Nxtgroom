@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { History, Search } from 'lucide-react';
 import { apiFetch } from '../api';
+import TablePagination from './TablePagination';
 
 const PATH = '/api/v2/settings/audit-log';
-const PAGE_SIZE = 50;
+/** The server returns at most 200 entries a request. */
+const PAGE_SIZES = [50, 100, 200] as const;
 const FIELD = 'h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
 
 const CATEGORIES: ReadonlyArray<{ value: string; label: string }> = [
@@ -54,6 +56,7 @@ export default function AuditLogSection() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
 
   useEffect(() => {
     const timer = setTimeout(() => { setQuery(search.trim()); setPage(0); }, 350);
@@ -63,7 +66,7 @@ export default function AuditLogSection() {
   useEffect(() => {
     let disposed = false;
     setLoading(true);
-    const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize) });
     if (query) params.set('q', query);
     if (category) params.set('category', category);
     if (from) params.set('from', from);
@@ -82,9 +85,8 @@ export default function AuditLogSection() {
       })
       .finally(() => { if (!disposed) setLoading(false); });
     return () => { disposed = true; };
-  }, [query, category, from, to, page]);
+  }, [query, category, from, to, page, pageSize]);
 
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const resetPage = <T,>(setter: (value: T) => void) => (value: T) => { setter(value); setPage(0); };
 
   return (
@@ -157,14 +159,15 @@ export default function AuditLogSection() {
         </table>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-        <span>{total.toLocaleString('en-IN')} {total === 1 ? 'entry' : 'entries'}</span>
-        <span className="flex items-center gap-2">
-          <button type="button" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || loading} className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-semibold disabled:opacity-40">Previous</button>
-          <span>Page {page + 1} of {pages}</span>
-          <button type="button" onClick={() => setPage((current) => Math.min(pages - 1, current + 1))} disabled={page + 1 >= pages || loading} className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-semibold disabled:opacity-40">Next</button>
-        </span>
-      </div>
+      <TablePagination
+        page={page + 1}
+        pageSize={pageSize}
+        total={total}
+        pageSizes={PAGE_SIZES}
+        onPageChange={(next) => setPage(next - 1)}
+        onPageSizeChange={(size) => { setPageSize(size); setPage(0); }}
+        className="mt-3 rounded-md border border-slate-200 bg-white"
+      />
     </section>
   );
 }

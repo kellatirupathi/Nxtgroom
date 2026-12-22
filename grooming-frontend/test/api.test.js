@@ -95,6 +95,55 @@ test('collects every page, preserves query parameters, and deduplicates IDs', as
   assert.ok(calls.every((url) => url.searchParams.get('date') === '2026-08-14'));
 });
 
+test('fetches a small first page early, then the rest in full-size pages', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const rows = Array.from({ length: 7 }, (_, index) => ({ _id: `r${index}` }));
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    const limit = Number(url.searchParams.get('limit'));
+    const offset = Number(url.searchParams.get('offset'));
+    calls.push([limit, offset]);
+    return new Response(JSON.stringify(rows.slice(offset, offset + limit)), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  const early = [];
+  const records = await apiFetchAllPages('/api/v2/instructors', {
+    auth: false,
+    firstPageSize: 2,
+    pageSize: 3,
+    onFirstPage: (items) => early.push(items.map((item) => item._id)),
+  });
+
+  assert.deepEqual(calls, [[2, 0], [3, 2], [3, 5]]);
+  assert.deepEqual(early, [['r0', 'r1']]);
+  assert.deepEqual(records.map((record) => record._id), rows.map((row) => row._id));
+});
+
+test('does not report a first page when it already holds every row', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response(JSON.stringify([{ _id: 'only' }]), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  let reported = false;
+  const records = await apiFetchAllPages('/api/v2/instructors', {
+    auth: false,
+    firstPageSize: 50,
+    pageSize: 1_000,
+    onFirstPage: () => { reported = true; },
+  });
+
+  assert.equal(reported, false);
+  assert.deepEqual(records.map((record) => record._id), ['only']);
+});
+
 test('fails explicitly when pagination exceeds its safety ceiling', async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });

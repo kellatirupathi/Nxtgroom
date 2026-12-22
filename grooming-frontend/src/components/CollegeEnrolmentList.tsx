@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Image as ImageIcon, ImageOff, RefreshCcwDot, RefreshCw, Search, Upload, X } from 'lucide-react';
 import { apiFetch, apiFetchAllPages, invalidateCache, primeCache, readStale } from '../api';
 import IconTooltip from './IconTooltip';
+import { PagingBar } from './TablePagination';
+import { usePagination } from '../lib/pagination';
 import { preparePhoto } from '../lib/imageCapture';
 import { validatePhoto, validateSourcePhoto } from '../imageValidation';
 import { useToast } from './useToast';
@@ -112,6 +114,8 @@ export default function CollegeEnrolmentList({
         return String(left.name || '').localeCompare(String(right.name || ''));
       });
   }, [collegeInstructors, filter, search]);
+  const paging = usePagination(visible, JSON.stringify([collegeId, filter, search]));
+  const tableRef = useRef<HTMLDivElement | null>(null);
 
   const upload = async (instructor: Instructor, file: File) => {
     setBusyId(instructor._id);
@@ -237,7 +241,7 @@ export default function CollegeEnrolmentList({
         )}
       </div>
 
-      <div>
+      <div ref={tableRef} className="scroll-mt-4">
         <table className="w-full text-left border-collapse table-fixed">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -259,7 +263,7 @@ export default function CollegeEnrolmentList({
                 </td>
               </tr>
             ) : (
-              visible.map((instructor) => {
+              paging.pageRows.map((instructor) => {
                 const enrolled = (instructor.face_count ?? 0) > 0;
                 const busy = busyId === instructor._id;
                 return (
@@ -344,6 +348,7 @@ export default function CollegeEnrolmentList({
             )}
           </tbody>
         </table>
+        {!loading && <PagingBar paging={paging} scrollRef={tableRef} className="border-t border-slate-200" />}
       </div>
 
       {photoFor && (

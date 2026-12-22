@@ -21,6 +21,8 @@ import DateRangeFilter from './DateRangeFilter';
 import InstituteFormDialog from './InstituteFormDialog';
 import FormReminderDialog from './FormReminderDialog';
 import RowActionsMenu from './RowActionsMenu';
+import { PagingBar } from './TablePagination';
+import { usePagination } from '../lib/pagination';
 import type { College, CollegeContact } from '../types';
 import {
   datePresetFromQuery,
@@ -304,6 +306,11 @@ export default function InstituteAnalytics() {
     textMatches(row.name, filters.name)
     && (Object.keys(filters.ranges) as NumericKey[]).every((key) => inRange(row[key] as number | null | undefined, filters.ranges[key]))
   ));
+  // 50 institutes a page by default; back to page 1 when the dates, sort or filters change.
+  const tablePaging = usePagination(tableRows, JSON.stringify([range, sort, filters]));
+  const mobilePaging = usePagination(rows, JSON.stringify([range, sort]));
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const mobileListRef = useRef<HTMLUListElement | null>(null);
   const columnFilter = (key: InstituteSortKey) => {
     if (key === 'name') {
       return {
@@ -461,8 +468,8 @@ export default function InstituteAnalytics() {
           <p className="p-6 text-sm text-slate-400 max-md:rounded-2xl max-md:border max-md:border-slate-200 max-md:bg-white max-md:text-slate-500">No institutes have been added yet.</p>
         ) : (
           <>
-          <ul className="flex flex-col gap-2.5 pb-2 md:hidden" aria-label="Institute figures">
-            {rows.map((row) => {
+          <ul ref={mobileListRef} className="flex scroll-mt-4 flex-col gap-2.5 pb-2 md:hidden" aria-label="Institute figures">
+            {mobilePaging.pageRows.map((row) => {
               const flagged = needsAttention(row);
               return (
                 <li key={row.college_id} className={`rounded-2xl border bg-white px-4 py-3.5 ${flagged ? 'border-rose-200' : 'border-slate-200'}`}>
@@ -509,7 +516,11 @@ export default function InstituteAnalytics() {
               );
             })}
           </ul>
+          <div className="md:hidden">
+            <PagingBar paging={mobilePaging} scrollRef={mobileListRef} className="mb-2 rounded-xl border border-slate-200 bg-white" />
+          </div>
           <div
+            ref={tableScrollRef}
             className="hidden min-h-[18rem] flex-1 overflow-auto overscroll-contain md:block"
             tabIndex={0}
             aria-label="Institutes, scrollable"
@@ -565,7 +576,7 @@ export default function InstituteAnalytics() {
                     <td colSpan={INSTITUTE_COLUMNS.length + 3} className="p-8 text-center text-sm text-slate-400">No institutes match these filters.</td>
                   </tr>
                 )}
-                {tableRows.map((row, index) => {
+                {tablePaging.pageRows.map((row, index) => {
                   const cell = `px-3 first:pl-4 last:pr-4 whitespace-nowrap ${index === 0 ? '' : 'shadow-[inset_0_1px_0_0_rgb(241_245_249)]'}`;
                   return (
                     <tr key={row.college_id} style={{ height: INSTITUTE_ROW_HEIGHT }} className="hover:bg-slate-50">
@@ -611,6 +622,9 @@ export default function InstituteAnalytics() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="hidden md:block">
+            <PagingBar paging={tablePaging} scrollRef={tableScrollRef} className="border-t border-slate-200" />
           </div>
           </>
         )}

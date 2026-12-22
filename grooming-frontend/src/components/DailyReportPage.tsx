@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Building2, Download, FileText, Image as ImageIcon, LogOut, Search, X } from 'lucide-react';
 import { apiFetch } from '../api';
 import { saveCsvFile } from '../attendanceExport';
@@ -15,6 +15,8 @@ import {
   type DayStatus,
 } from '../lib/dayReport';
 import BrandedLoader from './BrandedLoader';
+import { PagingBar } from './TablePagination';
+import { usePagination } from '../lib/pagination';
 import { useToast } from './useToast';
 
 interface DailyReportPageProps {
@@ -204,6 +206,12 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
     };
   }, [basePath]);
 
+  const rows = filterDayRows(report?.rows ?? [], { search, institute, status });
+  // 50 rows a page by default; back to page 1 when the search or filters change, not on the auto-refresh.
+  const paging = usePagination(rows, JSON.stringify([search, institute, status]));
+  const mobileListRef = useRef<HTMLUListElement | null>(null);
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+
   if (loading) return <BrandedLoader label="Loading report" />;
 
   if (error || !report) {
@@ -219,7 +227,6 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
   }
 
   const count = report.rows.length;
-  const rows = filterDayRows(report.rows, { search, institute, status });
   const institutes = dayInstitutes(report.rows);
   const campusReport = typeof report.institute === 'string';
   const filtered = Boolean(search.trim() || institute || status);
@@ -293,10 +300,10 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
           </button>
         </div>
 
-        <ul className="flex flex-col gap-3 md:hidden">
+        <ul ref={mobileListRef} className="flex scroll-mt-4 flex-col gap-3 md:hidden">
           {rows.length === 0 ? (
             <li className="rounded-md border border-slate-200 bg-white p-6 text-center text-sm text-slate-400">{empty}</li>
-          ) : rows.map((row) => (
+          ) : paging.pageRows.map((row) => (
             <li key={row.attendance_id} className="rounded-md border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -334,8 +341,11 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
             </li>
           ))}
         </ul>
+        <div className="md:hidden">
+          <PagingBar paging={paging} scrollRef={mobileListRef} className="mt-3 rounded-md border border-slate-200 bg-white" />
+        </div>
 
-        <div className="hidden overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm md:block">
+        <div ref={tableCardRef} className="hidden scroll-mt-4 overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm md:block">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1400px] border-collapse text-left text-sm">
               <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -356,7 +366,7 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
               <tbody className="divide-y divide-slate-100 align-top">
                 {rows.length === 0 ? (
                   <tr><td colSpan={11} className="p-8 text-center text-slate-400">{empty}</td></tr>
-                ) : rows.map((row) => (
+                ) : paging.pageRows.map((row) => (
                   <tr key={row.attendance_id}>
                     <td className="p-3 whitespace-nowrap text-slate-600">{row.date}</td>
                     <td className="p-3 font-semibold text-slate-800">{row.name}</td>
@@ -374,6 +384,7 @@ export default function DailyReportPage({ date, token, campus }: DailyReportPage
               </tbody>
             </table>
           </div>
+          <PagingBar paging={paging} scrollRef={tableCardRef} className="border-t border-slate-200" />
         </div>
 
         <p className="mt-3 text-xs text-slate-400">

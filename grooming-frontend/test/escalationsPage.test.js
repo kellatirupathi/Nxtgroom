@@ -157,7 +157,8 @@ test('the table is Instructor, Institute and Dates, one clickable row per person
   for (const gone of ['>Date</th>', '>Escalation</th>', '>Check-in</th>', '>Photos</th>', '>Reports</th>', 'id="escalations-week"', 'id="escalations-date"']) {
     assert.ok(!page.includes(gone), gone);
   }
-  assert.match(page, /people\.map\(\(person\) => \(\s*<tr\s+key=\{person\.instructor_id\}\s+onClick=\{\(\) => setOpenId\(person\.instructor_id\)\}/);
+  assert.match(page, /const paging = usePagination\(people, /);
+  assert.match(page, /paging\.pageRows\.map\(\(person\) => \(\s*<tr\s+key=\{person\.instructor_id\}\s+onClick=\{\(\) => setOpenId\(person\.instructor_id\)\}/);
   assert.match(page, /aria-label=\{`Open escalation details for \$\{person\.name\}`\}/);
   assert.ok(page.includes('<span className="block text-xs text-slate-500 md:hidden">{person.institute}</span>'));
   assert.match(page, /person\.days\.map\(\(day\) => \([\s\S]*?<DayLinks row=\{day\} onPhoto=\{setPhoto\} \/>/);
