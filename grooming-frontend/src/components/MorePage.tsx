@@ -1,4 +1,4 @@
-import { Bell, BookOpen, ChartColumnBig, ChevronRight, ClipboardList, Headset, KeyRound, LifeBuoy, LogOut, Settings, ShieldAlert, User, Users, Webhook } from 'lucide-react';
+import { Bell, BookOpen, ChartColumnBig, ChartLine, ChevronRight, ClipboardList, Headset, KeyRound, LifeBuoy, LogOut, Settings, ShieldAlert, User, Users, Webhook } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { isElevatedRole, type Role } from '../types';
 import { openHelp } from '../lib/help';
@@ -69,6 +69,7 @@ export default function MorePage({ role, email, navigate, canOpen = () => true, 
   const elevated = isElevatedRole(role);
 
   const manage: MenuRow[] = ([
+    { key: 'analytics', label: 'Analytics', icon: ChartLine, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('analytics') },
     { key: 'escalations', label: 'Escalations', icon: ShieldAlert, tone: 'bg-rose-50 text-rose-700', onSelect: () => navigate('escalations') },
     { key: 'institutes', label: 'Institutes', icon: ChartColumnBig, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('institutes') },
     { key: 'boa-management', label: 'Users', icon: Users, tone: 'bg-indigo-50 text-indigo-700', onSelect: () => navigate('boa-management') },

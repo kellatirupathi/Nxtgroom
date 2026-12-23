@@ -24,6 +24,7 @@ const DEVELOPER_PAGES = [
 const ATTENDANCE_PAGE = { key: "attendance", label: "Attendance", section: "Attendance", actions: { add: "Check instructors in and out" } };
 const DAILY_RECORDS_PAGE = { key: "daily-records", label: "Daily Records", section: "Attendance", actions: { delete: "Delete attendance records", export: "Download records" } };
 const DASHBOARD_PAGE = { key: "dashboard", label: "Dashboard", section: "Overview", actions: {} };
+const ANALYTICS_PAGE = { key: "analytics", label: "Analytics", section: "Overview", actions: { export: "Download analytics" } };
 const ESCALATIONS_PAGE = { key: "escalations", label: "Escalations", section: "Overview", actions: { export: "Download escalations" } };
 const INSTRUCTORS_PAGE = { key: "instructors", label: "Instructors", section: "Manage", actions: { add: "Add instructors", edit: "Edit instructors, gender and face photos", delete: "Delete instructors and face photos", export: "Download instructors", more: "Import instructors from a sheet or file" } };
 const FORM_RESPONSES_PAGE = { key: "form-responses", label: "Form Responses", section: "Manage", actions: { export: "Download responses", more: "Import responses" } };
@@ -38,6 +39,7 @@ const forBoa = (page, actions = page.actions) => ({ ...page, optIn: true, action
 
 const BOA_PAGES = [
   forBoa(DASHBOARD_PAGE),
+  forBoa(ANALYTICS_PAGE),
   forBoa(ESCALATIONS_PAGE),
   ATTENDANCE_PAGE,
   DAILY_RECORDS_PAGE,
@@ -54,6 +56,7 @@ const BOA_PAGES = [
 // BOAs' Help Desk, so each role lists its own side only.
 const ADMIN_PAGES = [
   DASHBOARD_PAGE,
+  ANALYTICS_PAGE,
   ESCALATIONS_PAGE,
   ATTENDANCE_PAGE,
   DAILY_RECORDS_PAGE,
@@ -213,6 +216,7 @@ export function pageForRequest(method, url, role) {
   if (path.startsWith("/support/") || path === "/support") return role === ROLES.BOA ? "help-desk" : "support";
 
   if (path === "/dashboard") return "dashboard";
+  if (/^\/analytics(\/|$)/.test(path)) return "analytics";
   if (path === "/dashboard/escalations") return "escalations";
   if (path === "/dashboard/institutes" || path === "/form-links") return "institutes";
   if (/^\/colleges(\/|$)/.test(path) && write) return "institutes";

@@ -31,6 +31,8 @@ test("each page's own calls are recognised, and shared lookups stay open", () =>
     ["GET", "/api/v2/boas", "ADMIN", "users"],
     ["PUT", "/api/v2/users/u1/permissions", "ADMIN", "users"],
     ["GET", "/api/v2/form-responses", "ADMIN", "form-responses"],
+    ["GET", "/api/v2/analytics/checkins?from=2026-12-01", "ADMIN", "analytics"],
+    ["GET", "/api/v2/analytics/forms", "BOA", "analytics"],
     ["POST", "/api/v2/instructors/import/preview", "ADMIN", "instructors"],
     ["DELETE", "/api/v2/instructors/i1", "ADMIN", "instructors"],
     ["GET", "/api/v2/settings/holidays", "ADMIN", "settings"],
@@ -57,7 +59,7 @@ test("pages are on until switched off, and at least one must stay on", () => {
   const boa = { role: "BOA", hidden_pages: ["help-desk", "dashboard", 7] };
   assert.deepEqual(
     hiddenPagesOf(boa),
-    ["dashboard", "escalations", "institutes", "instructors", "users", "form-responses", "help-desk", "settings", "api-keys", "webhooks"],
+    ["dashboard", "analytics", "escalations", "institutes", "instructors", "users", "form-responses", "help-desk", "settings", "api-keys", "webhooks"],
     "junk is ignored; the admin pages and developer pages start off for a BOA",
   );
   assert.deepEqual(allowedPages(boa), ["attendance", "daily-records"]);
@@ -123,7 +125,7 @@ test("the super admin switches pages per account, and switched-off pages are ref
     assert.equal(res.status, 200);
     assert.equal(res.body.pages_editable, true);
     assert.deepEqual(res.body.pages.map((page) => [page.key, page.allowed]), [
-      ["dashboard", false], ["escalations", false], ["attendance", true], ["daily-records", true],
+      ["dashboard", false], ["analytics", false], ["escalations", false], ["attendance", true], ["daily-records", true],
       ["institutes", false], ["instructors", false], ["users", false], ["form-responses", false],
       ["help-desk", true], ["settings", false], ["api-keys", false], ["webhooks", false],
     ]);

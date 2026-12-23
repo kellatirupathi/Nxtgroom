@@ -2,6 +2,7 @@ import { keyFromUrlDate } from './lib/instituteForm.ts';
 
 export const TABS = {
   DASHBOARD: 'dashboard',
+  ANALYTICS: 'analytics',
   INSTITUTES: 'institutes',
   OVERVIEW: 'overview',
   DAILY_RECORDS: 'daily-records',
@@ -26,6 +27,7 @@ export type Tab = (typeof TABS)[keyof typeof TABS];
 
 const TAB_TO_PATH: Record<Tab, string> = {
   [TABS.DASHBOARD]: '/dashboard',
+  [TABS.ANALYTICS]: '/analytics',
   [TABS.INSTITUTES]: '/institutes',
   [TABS.OVERVIEW]: '/attendance',
   [TABS.DAILY_RECORDS]: '/daily-records',

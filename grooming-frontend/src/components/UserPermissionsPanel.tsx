@@ -27,6 +27,7 @@ const ROLE_LABELS: Record<Role, string> = { SUPER_ADMIN: 'Super Admin', ADMIN: '
 // The screen each page opens, shown under its name and matched by the search.
 const PAGE_TAB: Record<string, string> = {
   dashboard: 'dashboard',
+  analytics: 'analytics',
   escalations: 'escalations',
   attendance: 'overview',
   'daily-records': 'daily-records',

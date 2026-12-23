@@ -43,6 +43,7 @@ import { rememberSignIn } from './lib/signInInfo';
 const SIDEBAR_HIDDEN_KEY = 'nxttrack_sidebar_hidden';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
+const AnalyticsPage = lazy(() => import('./components/AnalyticsPage'));
 const InstituteAnalytics = lazy(() => import('./components/InstituteAnalytics'));
 const EvaluateCard = lazy(() => import('./components/EvaluateCard'));
 const InstructorDetail = lazy(() => import('./components/InstructorDetail'));
@@ -82,7 +83,7 @@ interface SessionState {
 
 type AccountModal = 'forgot' | null;
 
-const ADMIN_TABS = new Set(['dashboard', 'institutes', 'boa-management', 'settings', 'instructor-management', 'escalations', 'instructor-records', 'form-responses', 'support']);
+const ADMIN_TABS = new Set(['dashboard', 'analytics', 'institutes', 'boa-management', 'settings', 'instructor-management', 'escalations', 'instructor-records', 'form-responses', 'support']);
 
 // Developer pages (API keys, Webhooks) are open to every role the super admin grants them to.
 const DEVELOPER_TABS = ['api-keys', 'webhooks'];
@@ -422,6 +423,10 @@ export default function App() {
             <div className="w-full h-full">
               <Dashboard onNavigate={navigate} />
             </div>
+          )}
+
+          {viewTab === 'analytics' && canOpen('analytics') && (
+            <div className="w-full h-full"><AnalyticsPage /></div>
           )}
 
           {viewTab === 'escalations' && canOpen('escalations') && (

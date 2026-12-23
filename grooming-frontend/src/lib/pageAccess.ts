@@ -5,6 +5,7 @@
 // The page each screen belongs to. Screens not listed (More) are always open.
 const TAB_PAGE: Record<string, string> = {
   dashboard: 'dashboard',
+  analytics: 'analytics',
   escalations: 'escalations',
   overview: 'attendance',
   'daily-records': 'daily-records',
@@ -22,7 +23,7 @@ const TAB_PAGE: Record<string, string> = {
 };
 
 // The order screens are tried in when the one asked for is switched off.
-const HOME_ORDER = ['dashboard', 'overview', 'daily-records', 'help-desk', 'support', 'institutes', 'instructor-management', 'boa-management', 'form-responses', 'escalations', 'settings', 'api-keys', 'webhooks'];
+const HOME_ORDER = ['dashboard', 'analytics', 'overview', 'daily-records', 'help-desk', 'support', 'institutes', 'instructor-management', 'boa-management', 'form-responses', 'escalations', 'settings', 'api-keys', 'webhooks'];
 
 // `pages` is null until the server has said (and for older servers), which
 // leaves every screen open as before.

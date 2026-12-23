@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import {
   Bell,
   ChartColumnBig,
+  ChartLine,
   Check,
   ChevronRight,
   Copy,
@@ -90,6 +91,7 @@ interface PageEntry {
 
 const PAGES: readonly PageEntry[] = [
   { tab: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, keywords: 'home overview summary', who: 'admin' },
+  { tab: 'analytics', label: 'Analytics', icon: ChartLine, keywords: 'charts trends reports month week compliance forms', who: 'admin' },
   { tab: 'escalations', label: 'Escalations', icon: ShieldAlert, keywords: 'non-compliant repeat', who: 'admin' },
   { tab: 'overview', label: 'Attendance', icon: LayoutGrid, keywords: 'check in check out camera photo', who: 'all' },
   { tab: 'daily-records', label: 'Daily Records', icon: History, keywords: 'records history reports', who: 'all' },

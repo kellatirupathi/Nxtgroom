@@ -23,6 +23,7 @@ import { adminRouter } from "./src/routes/adminRoutes.js";
 import { attendanceRouter } from "./src/routes/attendanceRoutes.js";
 import { authRouter } from "./src/routes/authRoutes.js";
 import { dashboardRouter } from "./src/routes/dashboardRoutes.js";
+import { analyticsRouter } from "./src/routes/analyticsRoutes.js";
 import { instructorRouter } from "./src/routes/instructorRoutes.js";
 import { reportRouter } from "./src/routes/reportRoutes.js";
 import { formAdminRouter, publicFormRouter } from "./src/routes/formRoutes.js";
@@ -192,6 +193,7 @@ app.use("/api/v2/support", requireDatabase, getCurrentUser, requirePageAccess, s
 app.use("/api/v2/developer", requireDatabase, getCurrentUser, requirePageAccess, developerRouter);
 app.use("/api/public/v1", requireDatabase, publicApiRouter);
 app.use("/api/v2/dashboard", requireDatabase, getCurrentUser, requirePageAccess, dashboardRouter);
+app.use("/api/v2/analytics", requireDatabase, getCurrentUser, requirePageAccess, analyticsRouter);
 app.use("/api/v2", requireDatabase, getCurrentUser, requirePageAccess, adminRouter, formAdminRouter);
 app.use("/api/v2/instructors", requireDatabase, getCurrentUser, requirePageAccess, instructorRouter);
 app.use("/api/v2/attendance", requireDatabase, getCurrentUser, requirePageAccess, attendanceRouter);

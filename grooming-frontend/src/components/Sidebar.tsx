@@ -1,5 +1,6 @@
 import {
   ChartColumnBig,
+  ChartLine,
   ClipboardList,
   LayoutDashboard,
   LayoutGrid,
@@ -58,6 +59,13 @@ export default function Sidebar({
           <button type="button" onClick={() => navigate('dashboard')} className={navClass(activeTab === 'dashboard')}>
             <LayoutDashboard size={20} aria-hidden="true" />
             Dashboard
+          </button>
+        )}
+
+        {canOpen('analytics') && (
+          <button type="button" onClick={() => navigate('analytics')} className={navClass(activeTab === 'analytics')}>
+            <ChartLine size={20} aria-hidden="true" />
+            Analytics
           </button>
         )}
 
