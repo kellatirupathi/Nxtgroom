@@ -13,10 +13,16 @@ import {
   loadCollegeEnrolment,
 } from "./identificationSettings.js";
 import { localDateKey } from "./instructorReports.js";
+import { formReminderView } from "./formReminders.js";
+import { holidayDates } from "./holidays.js";
+import { reasonLabel } from "./instituteForms.js";
 import { failedCheckpointRows } from "../stores/evaluationStore.js";
 
 export const TREND_WORKING_DAYS = 30;
 export const FAILED_CHECKPOINT_LIMIT = 8;
+// Calendar days of daily-form history the Dashboard shows per institute:
+// enough for its longest range, 30 working days (Mon-Sat).
+export const FORM_HISTORY_DAYS = 35;
 
 const COMPLIANT_STATUSES = new Set(["compliant", "done", "needs_review", "review_required"]);
 const NON_COMPLIANT_STATUSES = new Set(["non_compliant", "fail"]);
@@ -86,6 +92,74 @@ function mostFrequent(values) {
   return best?.value ?? null;
 }
 
+// One institute's daily form on one day. A sent form is "yes", or "no" when it
+// says why there are no photos (WFH, holiday...); both count as sent. With no
+// form, a holiday is "holiday", one of the institute's reminder days (Mon-Sat
+// unless changed) is "missing", and any other day is "off".
+export function formDayState(response, { day, reminderDays, holidays }) {
+  if (response) return response.status === "no" ? "no" : "yes";
+  if (holidays.has(day)) return "holiday";
+  const weekday = new Date(`${day}T12:00:00.000Z`).getUTCDay();
+  return reminderDays.includes(weekday) ? "missing" : "off";
+}
+
+export function formHistoryDays(todayKey, count = FORM_HISTORY_DAYS) {
+  const days = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) days.push(addDaysToKey(todayKey, -offset));
+  return days;
+}
+
+function photoCount(response) {
+  return (Array.isArray(response.photos) ? response.photos.length : 0)
+    + (Array.isArray(response.photo_links) ? response.photo_links.length : 0);
+}
+
+// Per institute: today's attendance and the daily form for each of formDays.
+export function buildInstituteToday({ colleges, roster, todayIdentified, formDays, formResponses = [], holidays = new Set() }) {
+  const rosterById = new Map(roster.map((instructor) => [String(instructor._id), instructor]));
+  const instructors = new Map();
+  for (const instructor of roster) {
+    const key = String(instructor.college_id ?? "");
+    instructors.set(key, (instructors.get(key) || 0) + 1);
+  }
+  const today = new Map();
+  for (const record of todayIdentified) {
+    const member = rosterById.get(String(record.instructor_id));
+    const key = String(record.college_id ?? member?.college_id ?? "");
+    if (!today.has(key)) today.set(key, { present: new Set(), compliant: 0, non_compliant: 0 });
+    const row = today.get(key);
+    if (member) row.present.add(String(record.instructor_id));
+    const status = dashboardStatus(record.status);
+    if (status === "compliant") row.compliant += 1;
+    if (status === "non_compliant") row.non_compliant += 1;
+  }
+  const forms = new Map(formResponses.map((response) => [`${response.college_id}|${response.form_date}`, response]));
+  return colleges.map((college) => {
+    const collegeId = String(college._id);
+    const day = today.get(collegeId) || { present: new Set(), compliant: 0, non_compliant: 0 };
+    const total = instructors.get(collegeId) || 0;
+    const { days: reminderDays } = formReminderView(college);
+    return {
+      college_id: collegeId,
+      name: college.name || "Unnamed institute",
+      instructors: total,
+      present: day.present.size,
+      present_percent: percent(day.present.size, total),
+      compliant: day.compliant,
+      non_compliant: day.non_compliant,
+      compliance_percent: percent(day.compliant, day.compliant + day.non_compliant),
+      forms: formDays.map((formDay) => {
+        const response = forms.get(`${collegeId}|${formDay}`);
+        return {
+          state: formDayState(response, { day: formDay, reminderDays, holidays }),
+          reason: response?.status === "no" ? reasonLabel(response.reason, response.reason_other) || null : null,
+          photos: response ? photoCount(response) : 0,
+        };
+      }),
+    };
+  });
+}
+
 export function countWorkingDays(fromKey, toKey) {
   if (!fromKey || !toKey || fromKey > toKey) return 0;
   let count = 0;
@@ -151,6 +225,8 @@ export function buildDashboard({
   weekRecords = [],
   trendRows = [],
   failedRows = [],
+  formResponses = [],
+  holidays = new Set(),
 }) {
   const todayKey = localDateKey(now, timeZone);
   const weekStart = weekStartKey(todayKey);
@@ -252,6 +328,7 @@ export function buildDashboard({
     });
   }
   escalations.sort((left, right) => right.count - left.count || left.name.localeCompare(right.name));
+  const formDays = formHistoryDays(todayKey);
 
   return {
     generated_at: now.toISOString(),
@@ -289,6 +366,8 @@ export function buildDashboard({
     trend,
     failed_checkpoints: failedCheckpoints,
     escalations,
+    form_days: formDays,
+    institute_rows: buildInstituteToday({ colleges, roster, todayIdentified, formDays, formResponses, holidays }),
   };
 }
 
@@ -302,7 +381,7 @@ export async function loadDashboard(db, { collegeId = null, now = new Date() } =
   const collegeScope = collegeId ? { college_id: idMatch(String(collegeId)) } : {};
 
   const colleges = await db.collection("colleges")
-    .find(collegeId ? { $and: [{ _id: idMatch(String(collegeId)) }, ACTIVE] } : ACTIVE, { projection: { name: 1 } })
+    .find(collegeId ? { $and: [{ _id: idMatch(String(collegeId)) }, ACTIVE] } : ACTIVE, { projection: { name: 1, form_reminder: 1 } })
     .sort({ name: 1 })
     .toArray();
   const college = collegeId ? colleges[0] || null : null;
@@ -316,7 +395,8 @@ export async function loadDashboard(db, { collegeId = null, now = new Date() } =
   const trendFrom = [trendDays[0], addDaysToKey(todayKey, -7)].sort()[0];
   const trendBounds = dateRangeBoundsInTimeZone(trendFrom, todayKey, timeZone);
 
-  const [roster, weekRecords, trendRows] = await Promise.all([
+  const formDays = formHistoryDays(todayKey);
+  const [roster, weekRecords, trendRows, formResponses, holidays] = await Promise.all([
     db.collection("instructors")
       .find({ $and: [ACTIVE, collegeScope] }, { projection: { name: 1, college_id: 1 } })
       .toArray(),
@@ -391,6 +471,13 @@ export async function loadDashboard(db, { collegeId = null, now = new Date() } =
         },
       },
     ]).toArray(),
+    db.collection("form_responses")
+      .find(
+        { form_date: { $gte: formDays[0], $lte: todayKey }, ...(collegeId ? { college_id: String(collegeId) } : {}) },
+        { projection: { college_id: 1, form_date: 1, status: 1, reason: 1, reason_other: 1, photos: 1, photo_links: 1 } }
+      )
+      .toArray(),
+    holidayDates(db),
   ]);
 
   const weekIds = weekRecords
@@ -407,6 +494,8 @@ export async function loadDashboard(db, { collegeId = null, now = new Date() } =
     weekRecords,
     trendRows,
     failedRows,
+    formResponses,
+    holidays,
   });
 }
 

@@ -10,6 +10,8 @@ import {
   DashboardRangeError,
   normalizeInstituteRange,
   dashboardStatus,
+  FORM_HISTORY_DAYS,
+  formDayState,
   previousWorkingDayKey,
   TREND_WORKING_DAYS,
   workingDayKeys,
@@ -253,6 +255,42 @@ test("over several days, present counts instructor-days against roster times wor
   assert.deepEqual([hyderabad.present, hyderabad.expected, hyderabad.present_percent], [3, 4, 75]);
   assert.deepEqual([hyderabad.compliant, hyderabad.non_compliant], [1, 2]);
   assert.deepEqual([warangal.present, warangal.expected], [3, 4]);
+});
+
+test("a daily form counts as sent with photos or with a reason, and is missing only on reminder days", () => {
+  const reminderDays = [1, 2, 3, 4, 5, 6];
+  const holidays = new Set(["2026-10-02"]);
+  assert.equal(formDayState({ status: "yes" }, { day: TODAY, reminderDays, holidays }), "yes");
+  assert.equal(formDayState({ status: "no" }, { day: TODAY, reminderDays, holidays }), "no");
+  assert.equal(formDayState(null, { day: TODAY, reminderDays, holidays }), "missing");
+  assert.equal(formDayState(null, { day: "2026-09-27", reminderDays, holidays }), "off", "Sunday is not a reminder day");
+  assert.equal(formDayState(null, { day: "2026-10-02", reminderDays, holidays }), "holiday");
+  assert.equal(formDayState({ status: "yes" }, { day: "2026-10-02", reminderDays, holidays }), "yes", "a form sent on a holiday still counts");
+  assert.equal(formDayState(null, { day: MONDAY, reminderDays: [2], holidays }), "off", "the institute's own reminder days decide");
+});
+
+test("each institute row has today's attendance and thirty days of forms, newest last", () => {
+  const dashboard = build({
+    colleges: [...colleges.slice(0, 1), { ...colleges[1], form_reminder: { enabled: true, days: [2] } }],
+    formResponses: [
+      { college_id: "c1", form_date: TODAY, status: "yes", photos: [{}, {}], photo_links: ["x"] },
+      { college_id: "c2", form_date: MONDAY, status: "no", reason: "wfh" },
+    ],
+  });
+  assert.equal(dashboard.form_days.length, FORM_HISTORY_DAYS);
+  assert.equal(dashboard.form_days.at(-1), TODAY);
+  const [first, second] = dashboard.institute_rows;
+  assert.deepEqual(
+    { id: first.college_id, instructors: first.instructors, present: first.present, compliant: first.compliant, non_compliant: first.non_compliant },
+    { id: "c1", instructors: 2, present: 2, compliant: 1, non_compliant: 1 }
+  );
+  assert.equal(first.compliance_percent, 50);
+  assert.deepEqual(first.forms.at(-1), { state: "yes", reason: null, photos: 3 });
+  assert.equal(first.forms.at(-2).state, "missing");
+  assert.equal(second.present, 1, "the unidentified check-in is not counted");
+  assert.deepEqual(second.forms.at(-1), { state: "missing", reason: null, photos: 0 }, "Tuesday is its reminder day");
+  assert.deepEqual(second.forms.at(-2), { state: "no", reason: "WFH", photos: 0 });
+  assert.equal(second.forms.at(-3).state, "off");
 });
 
 function emptyDb() {

@@ -37,6 +37,7 @@ import {
   type FormStatus,
 } from '../lib/instituteForm';
 import { canDo } from '../lib/pageAccess';
+import { takeDashboardInstitute } from '../dashboardForms';
 
 // Newest first; a third click on a column name comes back to this.
 const START_SORT: ColumnSort = { key: 'form_date', direction: 'desc' };
@@ -204,7 +205,8 @@ export default function FormResponsesSection() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  // An institute picked on the Dashboard opens here already filtered.
+  const [filters, setFilters] = useState<Filters>(() => ({ ...NO_FILTERS, institute: takeDashboardInstitute() }));
   const [sort, setSort] = useState<ColumnSort | null>(START_SORT);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);

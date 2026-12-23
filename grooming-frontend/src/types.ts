@@ -352,6 +352,28 @@ export interface DashboardInstitute {
   low_enrolment: boolean;
 }
 
+// One institute's daily form on one day (see formDayState on the server).
+export type DashboardFormState = 'yes' | 'no' | 'missing' | 'holiday' | 'off';
+
+export interface DashboardFormDay {
+  state: DashboardFormState;
+  reason: string | null;
+  photos: number;
+}
+
+export interface DashboardInstituteToday {
+  college_id: string;
+  name: string;
+  instructors: number;
+  present: number;
+  present_percent: number | null;
+  compliant: number;
+  non_compliant: number;
+  compliance_percent: number | null;
+  /** One entry per day of DashboardData.form_days, oldest first. */
+  forms: DashboardFormDay[];
+}
+
 export interface DashboardData {
   generated_at: string;
   time_zone: string;
@@ -365,6 +387,9 @@ export interface DashboardData {
   trend: DashboardTrendDay[];
   failed_checkpoints: DashboardFailedCheckpoint[];
   escalations: DashboardEscalation[];
+  // Missing from a server that predates the form analytics.
+  form_days?: string[];
+  institute_rows?: DashboardInstituteToday[];
 }
 
 export interface DashboardInstitutesRange {
