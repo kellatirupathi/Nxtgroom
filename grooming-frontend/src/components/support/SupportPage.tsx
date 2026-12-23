@@ -233,48 +233,30 @@ function TicketTable() {
   );
 }
 
-function StatusControl({ ticket, onChanged }: { ticket: Ticket; onChanged: (ticket: Ticket) => void }) {
-  const toast = useToast();
-  const [saving, setSaving] = useState<TicketStatus | null>(null);
-  const change = async (status: TicketStatus) => {
-    if (status === ticket.status || saving) return;
-    setSaving(status);
-    try {
-      const data = await updateTicketStatus(ticket._id, status);
-      onChanged(data.ticket);
-      toast.success(
-        status === 'resolved' ? `${ticket.code} resolved` : `${ticket.code} marked ${STATUS_LABELS[status].toLowerCase()}`,
-        status === 'resolved' ? { detail: `${ticket.requester.email} has been emailed that it is resolved.` } : undefined,
-      );
-    } catch (reason) {
-      toast.error('Could not change the status', { detail: errorText(reason) });
-    } finally {
-      setSaving(null);
-    }
-  };
+const STEP_DONE: Record<TicketStatus, string> = {
+  open: 'bg-sky-600 text-white',
+  in_progress: 'bg-amber-500 text-white',
+  resolved: 'bg-emerald-600 text-white',
+};
+
+// The status is shown, not picked: starting a reply moves an open ticket into
+// progress, sending it resolves the ticket, and the requester's reply reopens it.
+function StatusSteps({ status }: { status: TicketStatus }) {
+  const current = TICKET_STATUSES.indexOf(status);
   return (
-    <div role="radiogroup" aria-label="Status" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
-      {TICKET_STATUSES.map((status) => {
-        const selected = ticket.status === status;
-        return (
-          <button
-            key={status}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={Boolean(saving)}
-            onClick={() => change(status)}
-            className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
-              selected
-                ? status === 'resolved' ? 'bg-emerald-600 text-white shadow-sm' : status === 'in_progress' ? 'bg-amber-500 text-white shadow-sm' : 'bg-sky-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-white hover:text-slate-900'
-            }`}
-          >
-            {saving === status ? 'Saving…' : STATUS_LABELS[status]}
-          </button>
-        );
-      })}
-    </div>
+    <ol aria-label={`Status: ${STATUS_LABELS[status]}`} className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+      {TICKET_STATUSES.map((step, index) => (
+        <li
+          key={step}
+          aria-current={step === status ? 'step' : undefined}
+          className={`rounded-md px-2 py-1.5 text-center text-xs font-semibold ${
+            step === status ? `${STEP_DONE[step]} shadow-sm` : index < current ? 'text-slate-700' : 'text-slate-400'
+          }`}
+        >
+          {STATUS_LABELS[step]}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -296,6 +278,18 @@ function SupportTicketView({ id }: { id: string }) {
       });
     return () => controller.abort();
   }, [id]);
+
+  // Starting a reply on an open ticket marks it In progress. If that fails the
+  // reply still works, and sending it resolves the ticket anyway.
+  const startReply = async () => {
+    if (!ticket || ticket.status !== 'open') return;
+    try {
+      const data = await updateTicketStatus(ticket._id, 'in_progress');
+      setTicket((current) => (current && current._id === data.ticket._id && current.status === 'open' ? data.ticket : current));
+    } catch {
+      // Left as Open; nothing to tell the person writing the reply.
+    }
+  };
 
   if (error) return <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>;
   if (!ticket) return <div className="h-64 animate-pulse rounded-lg border border-slate-200 bg-white" aria-label="Loading the ticket" />;
@@ -320,12 +314,16 @@ function SupportTicketView({ id }: { id: string }) {
           viewer="support"
           recipientName={requester.name || 'the requester'}
           onError={(message) => toast.error(message)}
-          hint={`A reply is emailed to ${requester.email}${ticket.status === 'open' ? ' and moves the ticket to In progress' : ''}.`}
+          hint={`Sending a reply resolves the ticket and emails ${requester.email}. Internal notes change nothing.`}
+          onStartReply={startReply}
           onSend={async (kind, body, files) => {
             try {
               const data = await sendTicketMessage(ticket._id, kind, body, files);
               setTicket(data.ticket);
-              toast.success(kind === 'note' ? 'Internal note added' : 'Reply sent', kind === 'reply' ? { detail: `Emailed to ${requester.email}` } : undefined);
+              toast.success(
+                kind === 'note' ? 'Internal note added' : `Reply sent · ${ticket.code} resolved`,
+                kind === 'reply' ? { detail: `${requester.email} has been emailed the reply and that the ticket is resolved.` } : undefined,
+              );
               return true;
             } catch (reason) {
               toast.error(kind === 'note' ? 'Could not add the note' : 'Could not send the reply', { detail: errorText(reason) });
@@ -338,8 +336,10 @@ function SupportTicketView({ id }: { id: string }) {
       <aside className="space-y-4 lg:sticky lg:top-0">
         <section className="rounded-lg border border-slate-200 bg-white p-4">
           <h3 className="mb-2 text-sm font-semibold text-slate-900">Status</h3>
-          <StatusControl ticket={ticket} onChanged={setTicket} />
-          <p className="mt-2 text-xs text-slate-500">Marking a ticket Resolved emails the person who raised it.</p>
+          <StatusSteps status={ticket.status} />
+          <p className="mt-2 text-xs text-slate-500">
+            Updates by itself: starting a reply moves the ticket to In progress, sending the reply resolves it and emails the person who raised it, and their reply opens it again.
+          </p>
           {ticket.resolved_at && (
             <p className="mt-2 text-xs text-emerald-700">Resolved {formatTicketTime(ticket.resolved_at)}{ticket.resolved_by ? ` by ${ticket.resolved_by}` : ''}</p>
           )}

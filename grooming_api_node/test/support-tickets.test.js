@@ -159,9 +159,11 @@ test("support emails are checked, lower-cased and kept once each", () => {
   assert.deepEqual(normalizeSupportEmails("a@b.co, c@d.co;a@b.co"), ["a@b.co", "c@d.co"]);
 });
 
-test("replies move the status: support takes an open ticket into progress, the requester reopens a resolved one", () => {
-  assert.equal(statusAfterMessage("open", { author: "support", kind: "reply" }), "in_progress");
+test("replies move the status: the support team's reply resolves the ticket, the requester reopens it", () => {
+  assert.equal(statusAfterMessage("open", { author: "support", kind: "reply" }), "resolved");
+  assert.equal(statusAfterMessage("in_progress", { author: "support", kind: "reply" }), "resolved");
   assert.equal(statusAfterMessage("open", { author: "support", kind: "note" }), "open");
+  assert.equal(statusAfterMessage("in_progress", { author: "support", kind: "note" }), "in_progress");
   assert.equal(statusAfterMessage("resolved", { author: "requester", kind: "reply" }), "open");
   assert.equal(statusAfterMessage("in_progress", { author: "requester", kind: "reply" }), "in_progress");
   assert.equal(statusAfterMessage("resolved", { author: "support", kind: "reply" }), "resolved");
@@ -187,6 +189,11 @@ test("support emails escape what people typed", () => {
   assert.match(staff.html, /Public support form/);
   assert.match(staff.text, /2 pictures attached/);
   assert.match(buildSupportReplyEmail(payload).html, /View the ticket and reply/);
+  assert.match(buildSupportReplyEmail(payload).subject, /^\[HD-1001\] Reply from NxtWave Support: /);
+  const resolvedReply = buildSupportReplyEmail({ ...payload, status: "resolved" });
+  assert.match(resolvedReply.subject, /^\[HD-1001\] Resolved: /, "a reply that resolves the ticket says so in the subject");
+  assert.match(resolvedReply.text, /and marked it resolved/);
+  assert.match(resolvedReply.text, /reply on the ticket and it will be opened again/);
   assert.match(buildSupportResolvedEmail(payload).subject, /^\[HD-1001\] Resolved: /);
 });
 
@@ -280,7 +287,7 @@ test("every BOA of the institute sees its tickets; another institute's BOA sees 
   }
 });
 
-test("a support reply is emailed to the requester and moves the ticket into progress; notes stay internal", async () => {
+test("a support reply is emailed to the requester once and resolves the ticket; notes stay internal", async () => {
   const db = await seededDatabase();
   const api = await serve(db);
   try {
@@ -301,12 +308,15 @@ test("a support reply is emailed to the requester and moves the ticket into prog
       form: { kind: "reply", body: [{ type: "p", c: [{ t: "Please clear the browser cache." }] }] },
     });
     assert.equal(reply.status, 201);
-    assert.equal(reply.body.ticket.status, "in_progress");
+    assert.equal(reply.body.ticket.status, "resolved");
+    assert.equal(reply.body.ticket.resolved_by, "admin@nxtwave.co.in");
+    assert.ok(reply.body.ticket.resolved_at);
     assert.equal(reply.body.ticket.messages.length, 3);
 
     const jobs = await mailJobs(db);
-    assert.equal(jobs.length, 1);
+    assert.equal(jobs.length, 1, "one email: the reply, which also says the ticket is resolved");
     assert.equal(jobs[0].type, "support_reply");
+    assert.equal(jobs[0].payload.status, "resolved");
     assert.equal(jobs[0].to_email, "ravi@aurora.edu");
     assert.match(jobs[0].payload.url, new RegExp(`/help-desk/${id}$`));
 
@@ -411,7 +421,7 @@ test("the public form lists active institutes, raises a ticket and follows it th
 
     const status = await api.call(`/api/v2/public-support/tickets/${token}`);
     assert.equal(status.status, 200);
-    assert.equal(status.body.ticket.status, "in_progress");
+    assert.equal(status.body.ticket.status, "resolved");
     assert.deepEqual(status.body.ticket.messages.map((message) => message.kind), ["original", "reply"]);
     assert.equal(status.body.ticket.created_by, undefined);
 

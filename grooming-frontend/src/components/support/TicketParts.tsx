@@ -209,11 +209,13 @@ interface ComposerProps {
   onError: (message: string) => void;
   hint?: string;
   startOpen?: boolean;
+  /** Support only: called when someone starts a reply (not a note), to move the ticket into progress. */
+  onStartReply?: () => void;
 }
 
 // A "Reply" bar at the foot of the ticket that opens into a composer with a
 // formatting toolbar, attachments and Send (and, for support, Internal note).
-export function TicketComposer({ viewer, recipientName, onSend, onError, hint, startOpen = false }: ComposerProps) {
+export function TicketComposer({ viewer, recipientName, onSend, onError, hint, startOpen = false, onStartReply }: ComposerProps) {
   const [open, setOpen] = useState(startOpen);
   const [kind, setKind] = useState<'reply' | 'note'>('reply');
   const [body, setBody] = useState<RichDoc>([]);
@@ -244,7 +246,14 @@ export function TicketComposer({ viewer, recipientName, onSend, onError, hint, s
   if (!open) {
     return (
       <div className="sticky bottom-0 z-10 -mx-4 flex justify-end border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
-        <button type="button" onClick={() => setOpen(true)} className="btn-primary gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+            if (kind === 'reply') onStartReply?.();
+          }}
+          className="btn-primary gap-2"
+        >
           <CornerUpLeft size={18} aria-hidden="true" />
           Reply
         </button>
@@ -264,7 +273,10 @@ export function TicketComposer({ viewer, recipientName, onSend, onError, hint, s
                 type="button"
                 role="tab"
                 aria-selected={kind === value}
-                onClick={() => setKind(value)}
+                onClick={() => {
+                  setKind(value);
+                  if (value === 'reply') onStartReply?.();
+                }}
                 className={`rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors ${
                   kind === value ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}

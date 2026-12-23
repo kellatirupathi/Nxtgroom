@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   checkNewTicket,
   domToRichDoc,
@@ -103,4 +104,16 @@ test('the public support form and ticket links are recognised', () => {
   assert.equal(publicSupportFromLocation('/support-form/ticket/short'), null);
   assert.equal(publicSupportFromLocation('/support'), null);
   assert.deepEqual([statusStep('open'), statusStep('in_progress'), statusStep('resolved')], [0, 1, 2]);
+});
+
+test('the ticket status updates by itself: starting a reply means In progress, sending it resolves the ticket', () => {
+  const page = readFileSync(new URL('../src/components/support/SupportPage.tsx', import.meta.url), 'utf8');
+  const parts = readFileSync(new URL('../src/components/support/TicketParts.tsx', import.meta.url), 'utf8');
+  assert.ok(page.includes("if (!ticket || ticket.status !== 'open') return;"), 'only an open ticket is moved');
+  assert.ok(page.includes("updateTicketStatus(ticket._id, 'in_progress')"));
+  assert.ok(!page.includes("updateTicketStatus(ticket._id, 'resolved')"), 'resolving happens on the server when the reply is sent');
+  assert.ok(page.includes('onStartReply={startReply}'));
+  assert.ok(page.includes('<StatusSteps status={ticket.status} />'), 'the status is shown, not picked');
+  assert.ok(!page.includes('role="radiogroup"'));
+  assert.equal((parts.match(/if \((?:kind|value) === 'reply'\) onStartReply\?\.\(\);/g) || []).length, 2, 'the Reply button and the Reply tab, never Internal note');
 });

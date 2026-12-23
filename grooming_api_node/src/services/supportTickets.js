@@ -11,8 +11,9 @@
 //   messages: [{ id, kind: "original" | "reply" | "note", author: "requester" | "support",
 //                author_name, author_email, body, text, attachments, created_at }]
 // "note" is an internal note: admins only, never shown to or emailed to the
-// requester. Status runs open -> in_progress -> resolved; an admin's reply moves
-// an open ticket to in progress, and a requester's reply reopens a resolved one.
+// requester. Status runs open -> in_progress -> resolved: an admin who starts a
+// reply moves an open ticket to in progress, sending the reply resolves it, and
+// a requester's reply reopens a resolved one.
 //
 // Message bodies are never stored as HTML. The editor sends a small document
 // (paragraphs and lists of text runs marked bold, italic, underline, strike or
@@ -274,11 +275,11 @@ export function canAddMessage(ticket) {
   return (ticket?.messages?.length || 0) < MAX_MESSAGES;
 }
 
-// What a reply does to the status: an admin's reply takes an open ticket into
-// progress; a requester's reply reopens a resolved ticket. Notes change nothing.
+// What a reply does to the status: the support team's reply resolves the ticket;
+// a requester's reply reopens a resolved one. Notes change nothing.
 export function statusAfterMessage(status, { author, kind }) {
   if (kind === "note") return status;
-  if (author === "support" && status === "open") return "in_progress";
+  if (author === "support") return "resolved";
   if (author === "requester" && status === "resolved") return "open";
   return status;
 }
@@ -381,7 +382,8 @@ export async function notifySupportTeam(db, ticket, message, event) {
   });
 }
 
-// To the person who raised the ticket: a reply from the support team.
+// To the person who raised the ticket: a reply from the support team. A reply
+// resolves the ticket, so this one email also tells them it is resolved.
 export async function notifyRequesterOfReply(db, ticket, message) {
   if (!isValidEmail(ticket.requester?.email)) return false;
   return enqueueMailJob(db, {

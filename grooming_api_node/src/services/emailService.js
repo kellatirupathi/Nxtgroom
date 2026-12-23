@@ -942,20 +942,26 @@ export function buildSupportStaffEmail({ event, code, subject, institute, reques
   };
 }
 
-// To the person who raised the ticket: the support team replied.
+// To the person who raised the ticket: the support team replied. A reply
+// resolves the ticket, so the email says so and how to reopen it.
 export function buildSupportReplyEmail({ code, subject, requester = {}, status, message_body: body, attachment_count: pictures = 0, url }) {
   const name = requester.name || "there";
+  const resolved = status === "resolved";
+  const reopen = "If the problem is still there, reply on the ticket and it will be opened again.";
   return {
-    subject: `[${code}] Reply from NxtWave Support: ${subject}`,
+    subject: resolved ? `[${code}] Resolved: ${subject}` : `[${code}] Reply from NxtWave Support: ${subject}`,
     text: [
       `Hello ${name},`,
       "",
-      `The support team has replied to your ticket ${code} (${subject}).`,
+      resolved
+        ? `The support team has replied to your ticket ${code} (${subject}) and marked it resolved.`
+        : `The support team has replied to your ticket ${code} (${subject}).`,
       "",
       bodyToText(body),
       ...supportPicturesLine(pictures),
       "",
       `Status: ${SUPPORT_STATUS_LABELS[status] || "Open"}`,
+      ...(resolved ? [reopen] : []),
       `View the ticket and reply: ${url}`,
       "",
       "Regards,",
@@ -963,9 +969,11 @@ export function buildSupportReplyEmail({ code, subject, requester = {}, status, 
     ].join("\n"),
     html: supportShell(`
         <p>Hello ${escapeHtml(name)},</p>
-        <p>The support team has replied to your ticket <strong>${escapeHtml(code)}</strong> (${escapeHtml(subject)}).</p>
+        <p>The support team has replied to your ticket <strong>${escapeHtml(code)}</strong> (${escapeHtml(subject)})${
+          resolved ? ' and marked it <strong style="color:#059669">resolved</strong>' : ""}.</p>
         ${supportMessageBlock(body, pictures)}
         <p style="margin:0;color:#475569"><strong>Status:</strong> ${escapeHtml(SUPPORT_STATUS_LABELS[status] || "Open")}</p>
+        ${resolved ? `<p style="color:#475569">${reopen}</p>` : ""}
         ${supportButton(url, "View the ticket and reply")}
         <p>Regards,<br>NxtWave Support</p>
       `),

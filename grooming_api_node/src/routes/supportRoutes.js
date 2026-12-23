@@ -221,6 +221,10 @@ export async function addMessage(req, res, { filter, author, kind, authorName, a
     set.resolved_at = null;
     set.resolved_by = null;
   }
+  if (ticket.status !== "resolved" && status === "resolved") {
+    set.resolved_at = now;
+    set.resolved_by = authorEmail || null;
+  }
   let updated;
   try {
     const result = await db.collection(TICKETS).findOneAndUpdate(
